@@ -28,28 +28,28 @@ const quickPresets: {
     label: 'Esej',
     words: 500,
     minutes: 25,
-    desc: 'Souvislá úvaha s úvodem, statí a závěrem.',
+    desc: 'Souvislá úvaha s úvodem, statí a závěrem. Ideální pro rozvinutí jedné hlavní myšlenky.',
   },
   {
     id: 'documentation',
     label: 'Dokumentace',
     words: 800,
     minutes: 40,
-    desc: 'Technický přehled, architektura a postup.',
+    desc: 'Technický přehled, architektura a postup. Vhodné pro delší soustředěný zápis.',
   },
   {
     id: 'report',
     label: 'Referát',
     words: 600,
     minutes: 30,
-    desc: 'Strukturované zpracování tématu a bodů.',
+    desc: 'Strukturované zpracování tématu, faktů a klíčových bodů bez zbytečných odboček.',
   },
   {
     id: 'freewrite',
     label: 'Volné psaní',
     words: 250,
     minutes: 10,
-    desc: 'Rychlý blok bez osnovy pro rozpsání myšlenek.',
+    desc: 'Rychlý blok bez osnovy pro okamžité rozpsání a překonání tvůrčího bloku.',
   },
 ];
 </script>
@@ -107,7 +107,7 @@ const quickPresets: {
 
       <main class="content">
         <div class="content-inner">
-          <!-- Hlavní velká sekce na celou výšku první obrazovky -->
+          <!-- Hlavní velká sekce na první obrazovce -->
           <section class="hero-stage">
             <div class="hero-grid">
               <article class="info-card">
@@ -143,12 +143,12 @@ const quickPresets: {
             </div>
 
             <div class="scroll-hint">
-              <span>Posuňte níže pro rychlý výběr formátu</span>
+              <span>Posuňte níže pro velké karty formátů</span>
               <span class="arrow">↓</span>
             </div>
           </section>
 
-          <!-- Sekce po odscrollování níž -->
+          <!-- Sekce po odscrollování níž: velké karty presetů -->
           <section class="preset-section">
             <div class="section-head">
               <h2>Rychlý start podle formátu</h2>
@@ -167,8 +167,8 @@ const quickPresets: {
                 </div>
                 <p>{{ item.desc }}</p>
                 <div class="preset-foot">
-                  <span>Limit {{ item.minutes }} min</span>
-                  <span class="preset-cta">Vybrat →</span>
+                  <span>Časový limit {{ item.minutes }} min</span>
+                  <span class="preset-cta">Vybrat formát →</span>
                 </div>
               </button>
             </div>
@@ -424,7 +424,7 @@ const quickPresets: {
   flex: 1;
   display: flex;
   justify-content: center;
-  padding: 1.75rem 2.25rem 3rem;
+  padding: 1.75rem 2.25rem 3.5rem;
   background: var(--seal-blue);
 }
 
@@ -433,7 +433,7 @@ const quickPresets: {
   max-width: 1020px;
   display: flex;
   flex-direction: column;
-  gap: 3rem;
+  gap: 3.5rem;
 }
 
 .hero-stage {
@@ -576,7 +576,6 @@ const quickPresets: {
   color: var(--seal-blue);
   max-width: 245px;
   line-height: 1.5;
-  group-hover: color #ffffff;
 }
 
 .scroll-hint {
@@ -584,20 +583,20 @@ const quickPresets: {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  font-size: 0.82rem;
+  font-size: 0.85rem;
   font-weight: 700;
   color: var(--navy-blue);
-  opacity: 0.75;
+  opacity: 0.78;
 }
 
 .arrow {
-  font-size: 1rem;
+  font-size: 1.05rem;
 }
 
 .preset-section {
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
+  gap: 1rem;
   padding-top: 0.5rem;
 }
 
@@ -608,7 +607,7 @@ const quickPresets: {
 }
 
 .section-head h2 {
-  font-size: 0.85rem;
+  font-size: 0.9rem;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -616,74 +615,77 @@ const quickPresets: {
 }
 
 .section-head span {
-  font-size: 0.82rem;
+  font-size: 0.85rem;
   color: var(--text-muted);
 }
 
 .preset-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 1rem;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.5rem;
 }
 
 .preset-card {
+  min-height: 215px;
   background: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  padding: 1.15rem;
+  border: 1.5px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 1.85rem;
   text-align: left;
   cursor: pointer;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-md);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 0.85rem;
-  transition: transform 0.15s ease, border-color 0.15s ease;
+  gap: 1.15rem;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .preset-card:hover {
-  transform: translateY(-2px);
-  border-color: var(--navy-blue);
+  transform: translateY(-3px);
+  border-color: var(--crimson-pink);
+  box-shadow: var(--shadow-lg);
 }
 
 .preset-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.4rem;
+  gap: 0.75rem;
 }
 
 .preset-top strong {
-  font-size: 0.98rem;
+  font-size: 1.35rem;
   font-weight: 800;
   color: var(--navy-blue);
+  letter-spacing: -0.015em;
 }
 
 .preset-words {
   background: var(--seal-blue);
   color: var(--navy-blue);
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.84rem;
   font-weight: 700;
-  padding: 0.15rem 0.45rem;
-  border-radius: 6px;
+  padding: 0.28rem 0.7rem;
+  border-radius: 8px;
 }
 
 .preset-card p {
-  font-size: 0.8rem;
+  font-size: 0.95rem;
   color: var(--text-muted);
-  line-height: 1.45;
+  line-height: 1.55;
 }
 
 .preset-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 0.76rem;
-  padding-top: 0.6rem;
-  border-top: 1px solid #eef6fb;
+  font-size: 0.88rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid #e3f2fa;
   color: var(--text-muted);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .preset-cta {
@@ -701,18 +703,18 @@ const quickPresets: {
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
-  padding: 1rem 1.1rem;
+  padding: 1.1rem 1.2rem;
   box-shadow: var(--shadow-sm);
   display: flex;
   align-items: flex-start;
-  gap: 0.75rem;
+  gap: 0.8rem;
 }
 
 .hl-badge {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: 10px;
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   font-weight: 800;
   display: inline-flex;
   align-items: center;
@@ -736,7 +738,7 @@ const quickPresets: {
 }
 
 .highlight-box strong {
-  font-size: 0.9rem;
+  font-size: 0.92rem;
   font-weight: 800;
   color: var(--navy-blue);
 }
@@ -745,7 +747,7 @@ const quickPresets: {
   font-size: 0.8rem;
   color: var(--text-muted);
   line-height: 1.45;
-  margin-top: 0.15rem;
+  margin-top: 0.2rem;
 }
 
 .footer {
@@ -760,12 +762,6 @@ const quickPresets: {
   flex-shrink: 0;
 }
 
-@media (max-width: 1080px) {
-  .preset-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
 @media (max-width: 900px) {
   .workspace {
     grid-template-columns: 1fr;
@@ -775,11 +771,13 @@ const quickPresets: {
   }
   .hero-grid,
   .highlights-grid,
-  .steps-mini {
+  .steps-mini,
+  .preset-grid {
     grid-template-columns: 1fr;
   }
   .info-card,
-  .start-card {
+  .start-card,
+  .preset-card {
     padding: 1.65rem;
   }
   .info-card h1 {
@@ -790,12 +788,6 @@ const quickPresets: {
   }
   .content {
     padding: 1.4rem;
-  }
-}
-
-@media (max-width: 540px) {
-  .preset-grid {
-    grid-template-columns: 1fr;
   }
 }
 </style>
