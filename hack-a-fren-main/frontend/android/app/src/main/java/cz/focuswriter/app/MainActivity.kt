@@ -37,7 +37,7 @@ class ScreenLockPlugin : Plugin() {
 
 class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
         registerPlugin(ScreenLockPlugin::class.java)
+        super.onCreate(savedInstanceState)
     }
 }
