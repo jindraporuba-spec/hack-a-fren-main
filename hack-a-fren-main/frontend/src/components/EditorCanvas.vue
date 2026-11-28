@@ -98,51 +98,294 @@ const timeText = computed(() => {
 </script>
 
 <template>
-  <div class="wrap" :style="{ boxShadow: `inset 0 0 ${dangerProgress * 1.5}px rgba(220,38,38,${dangerProgress / 100})` }">
-    <header class="bar">
-      <div>
-        <button :disabled="isPhoneBlocked" @click="format('bold')"><b>B</b></button>
-        <button :disabled="isPhoneBlocked" @click="format('italic')"><i>I</i></button>
-        <button :disabled="isPhoneBlocked" @click="format('underline')"><u>U</u></button>
+  <div class="wrap" :style="{ boxShadow: `inset 0 0 ${dangerProgress * 1.6}px rgba(225,29,72,${dangerProgress / 100})` }">
+    <header class="topbar">
+      <div class="left-group">
+        <div class="brand">
+          <span class="brand-mark">FW</span>
+          <span class="brand-name">FocusWriter</span>
+        </div>
+        <div class="toolbar">
+          <button :disabled="isPhoneBlocked" title="Tučně" @click="format('bold')"><b>B</b></button>
+          <button :disabled="isPhoneBlocked" title="Kurzíva" @click="format('italic')"><i>I</i></button>
+          <button :disabled="isPhoneBlocked" title="Podtržené" @click="format('underline')"><u>U</u></button>
+        </div>
       </div>
-      <div class="info">
-        <span v-if="phoneCheated" class="warn">MOBIL OPUŠTĚN</span>
-        <span v-else-if="props.config.requirePhoneLock && !isPhoneConnected" class="warn">MOBIL ODPOJEN</span>
-        <span v-else-if="status === 'danger' && !goalReached" class="warn">MAŽE SE TEXT</span>
-        <span>{{ timeText }}</span>
-        <span>{{ wordCount }}/{{ config.targetWords }}</span>
-        <button v-if="goalReached" class="done-btn" @click="finish(true)">Ukončit a odemknout mobil</button>
+
+      <div class="right-group">
+        <span v-if="phoneCheated" class="alert-pill">MOBIL OPUŠTĚN</span>
+        <span v-else-if="props.config.requirePhoneLock && !isPhoneConnected" class="alert-pill">MOBIL ODPOJEN</span>
+        <span v-else-if="status === 'danger' && !goalReached" class="alert-pill">MAŽE SE TEXT</span>
+
+        <div class="metric-pill words" :class="{ reached: goalReached }">
+          <span class="metric-label">Poč. slov</span>
+          <span class="metric-val">{{ wordCount }} / {{ config.targetWords }}</span>
+        </div>
+
+        <div class="metric-pill time">
+          <span class="metric-label">Čas</span>
+          <span class="metric-val">{{ timeText }}</span>
+        </div>
+
+        <button v-if="goalReached" class="finish-btn" @click="finish(true)">
+          Ukončit a odemknout mobil
+        </button>
       </div>
     </header>
-    <div class="paper-bg">
-      <div class="paper-wrap">
+
+    <main class="desk">
+      <div class="sheet-container">
         <div
           ref="editorRef"
-          class="paper"
+          class="sheet"
           :class="{ empty: isEmpty }"
           :data-placeholder="template.initialStructure"
           :contenteditable="!isPhoneBlocked"
           @input="onInput"
           @keydown="!goalReached && !isPhoneBlocked && resetIdle()"
         ></div>
+
         <div v-if="isPhoneBlocked" class="lock-overlay">
-          <p>{{ phoneCheated ? 'Telefon opustil relaci.' : 'Čeká se na připojený a zamčený telefon.' }}</p>
+          <div class="lock-box">
+            <strong>{{ phoneCheated ? 'Telefon opustil aplikaci' : 'Čeká se na zamčený telefon' }}</strong>
+            <p>
+              {{
+                phoneCheated
+                  ? 'Vraťte se do aplikace FocusWriter v telefonu a znovu ji uzamkněte.'
+                  : 'Psaní se odemkne ihned po potvrzení zámku na mobilu.'
+              }}
+            </p>
+          </div>
         </div>
       </div>
-    </div>
+    </main>
+
+    <footer class="footer">
+      <span>Formát: {{ template.label }}</span>
+      <span>Limit nečinnosti: {{ config.inactivityLimitSeconds }} s</span>
+    </footer>
   </div>
 </template>
 
 <style scoped>
-.wrap { min-height: 100vh; background: #f1f5f9; display: flex; flex-direction: column; }
-.bar { background: #fff; padding: .6rem 1.2rem; border-bottom: 1px solid #cbd5e1; display: flex; justify-content: space-between; align-items: center; }
-.bar button { margin-right: .25rem; padding: .3rem .6rem; cursor: pointer; }
-.info { display: flex; gap: 1rem; align-items: center; font-family: sans-serif; }
-.done-btn { background: #16a34a; color: #fff; border: none; border-radius: 4px; padding: .4rem .75rem; font-weight: 600; }
-.warn { color: #dc2626; font-weight: bold; }
-.paper-bg { flex: 1; padding: 2rem; display: flex; justify-content: center; }
-.paper-wrap { position: relative; }
-.paper { position: relative; width: 210mm; min-height: 297mm; background: #fff; padding: 25mm; outline: none; font-family: Georgia, serif; font-size: 12pt; line-height: 1.6; white-space: pre-wrap; }
-.paper.empty::before { content: attr(data-placeholder); color: #94a3b8; pointer-events: none; }
-.lock-overlay { position: absolute; inset: 0; background: rgba(15, 23, 42, 0.72); color: #fff; display: flex; align-items: center; justify-content: center; text-align: center; padding: 2rem; font-family: sans-serif; font-size: 1.1rem; }
+.wrap {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-app);
+}
+
+.topbar {
+  min-height: var(--header-height);
+  background: var(--brand-dark);
+  color: #ffffff;
+  padding: 0.5rem 1.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.left-group {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.brand-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--brand-primary);
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.brand-name {
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.toolbar {
+  display: flex;
+  gap: 0.35rem;
+  padding-left: 1rem;
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.toolbar button {
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.toolbar button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.right-group {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.metric-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.38rem 0.8rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.86rem;
+}
+
+.metric-pill.words {
+  background: var(--brand-primary);
+  color: #ffffff;
+}
+
+.metric-pill.words.reached {
+  background: var(--success);
+}
+
+.metric-pill.time {
+  background: var(--accent-coral);
+  color: #ffffff;
+}
+
+.metric-label {
+  opacity: 0.85;
+  font-weight: 600;
+}
+
+.metric-val {
+  font-family: var(--font-mono);
+  font-weight: 700;
+}
+
+.alert-pill {
+  background: #fef2f2;
+  color: var(--accent-coral-dark);
+  padding: 0.38rem 0.75rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.finish-btn {
+  background: var(--success);
+  color: #ffffff;
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 0.45rem 0.95rem;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(5, 150, 105, 0.35);
+}
+
+.desk {
+  flex: 1;
+  padding: 2.25rem 1.25rem;
+  display: flex;
+  justify-content: center;
+}
+
+.sheet-container {
+  position: relative;
+  width: 100%;
+  max-width: 820px;
+}
+
+.sheet {
+  width: 100%;
+  min-height: 68vh;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-top: 4px solid var(--brand-primary);
+  border-radius: var(--radius-md);
+  padding: 2.75rem 3rem;
+  box-shadow: var(--shadow-md);
+  outline: none;
+  font-family: var(--font-serif);
+  font-size: 1.125rem;
+  line-height: 1.75;
+  color: var(--text-main);
+  white-space: pre-wrap;
+}
+
+.sheet.empty::before {
+  content: attr(data-placeholder);
+  color: var(--text-light);
+  pointer-events: none;
+}
+
+.lock-overlay {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-md);
+  background: rgba(15, 23, 42, 0.76);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+}
+
+.lock-box {
+  background: #ffffff;
+  color: var(--text-main);
+  border-radius: var(--radius-md);
+  padding: 1.5rem 1.75rem;
+  max-width: 380px;
+  text-align: center;
+  box-shadow: var(--shadow-lg);
+}
+
+.lock-box strong {
+  display: block;
+  font-size: 1.1rem;
+  color: var(--brand-dark);
+  margin-bottom: 0.4rem;
+}
+
+.lock-box p {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.footer {
+  height: var(--footer-height);
+  background: var(--brand-dark);
+  color: rgba(255, 255, 255, 0.75);
+  padding: 0 1.75rem;
+  font-size: 0.82rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+@media (max-width: 640px) {
+  .sheet {
+    padding: 1.5rem;
+  }
+}
 </style>

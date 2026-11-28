@@ -6,11 +6,21 @@ const props = defineProps<{ sessionId: string }>();
 const inputSession = ref(props.sessionId);
 const activeSession = ref(props.sessionId);
 const confirmed = ref(false);
-const closeBlocked = ref(false);
+const scanning = ref(false);
+const scanError = ref('');
+const videoRef = ref<HTMLVideoElement | null>(null);
 
-const sync = ref<ReturnType<typeof usePhoneSync> | null>(
-  activeSession.value ? usePhoneSync(activeSession.value, 'phone') : null
-);
+let mediaStream: MediaStream | null = null;
+let scanTimer: number | null = null;
+
+const {
+  isPhoneLocked,
+  phoneCheated,
+  isSessionFinished,
+  join,
+  lockMobileScreen,
+  exitMobileApp,
+} = usePhoneSync(activeSession.value, 'phone');
 
 const isSessionFinished = computed(() => Boolean(sync.value?.isSessionFinished));
 const isPhoneLocked = computed(() => Boolean(sync.value?.isPhoneLocked));
@@ -113,19 +123,9 @@ const closeApp = async () => {
       <p v-if="closeBlocked" class="hint">Aplikaci můžete nyní bezpečně zavřít.</p>
     </div>
 
-    <!-- 4. Porušení zámku (Crimson Pink poplach) -->
-    <div v-else-if="phoneCheated" class="card card-alert">
-      <div class="pill pill-light">POPLACH • ZÁMEK PORUŠEN</div>
-      <div class="icon-badge white-alert">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-          <line x1="12" y1="9" x2="12" y2="13" />
-          <line x1="12" y1="17" x2="12.01" y2="17" />
-        </svg>
-      </div>
-      <h1>Aplikace opuštěna!</h1>
-      <p class="sub">Psaní na PC bylo pozastaveno. Uzamkněte telefon znovu pro pokračování.</p>
-      <button class="btn white-navy" @click="lock">Zamknout znovu</button>
+    <div v-else-if="!confirmed" class="center-box">
+      <p>Relace {{ activeSession }}</p>
+      <button class="primary-btn" @click="lock">Uzamknout telefon</button>
     </div>
 
     <!-- 5. Aktivní zámek (Navy Blue fokus režim) -->
@@ -409,5 +409,10 @@ h1 {
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--navy);
+}
+.primary-btn:disabled {
+  background: #334155;
+  color: #94a3b8;
+  cursor: not-allowed;
 }
 </style>
