@@ -88,7 +88,7 @@ const onFinish = (text: string, success: boolean) => {
   if (plain.length > 0) {
     savedProjects.value.unshift({
       id: Date.now().toString(),
-      title: firstLine.slice(0, 40),
+      title: firstLine.slice(0, 42),
       docTypeLabel: template.value?.label || 'Text',
       wordCount: words,
       text,
@@ -143,50 +143,174 @@ const deleteProject = (id: string) => {
       :template="template"
       @finish="onFinish"
     />
-    <div v-else-if="step === 'result' && result" class="done">
-      <h2>{{ result.success ? 'Hotovo' : 'Vypršel čas' }}</h2>
-      <textarea readonly :value="result.text" rows="12"></textarea>
-      <div class="done-actions">
-        <button class="primary" @click="saveDoc(result.text)">Stáhnout .doc</button>
-        <button @click="step = 'landing'">Zpět na úvod</button>
-      </div>
+    <div v-else-if="step === 'result' && result" class="result-layout">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark">FW</span>
+          <span class="brand-name">FocusWriter</span>
+        </div>
+        <span class="status-tag" :class="{ ok: result.success }">
+          {{ result.success ? '✓ Cíl splněn' : 'Čas vypršel' }}
+        </span>
+      </header>
+
+      <main class="result-main">
+        <div class="result-card">
+          <h1>{{ result.success ? 'Skvělá práce, text je hotový!' : 'Časový limit vypršel' }}</h1>
+          <p class="subtitle">Dokument byl automaticky uložen do seznamu předchozích projektů.</p>
+          <textarea readonly :value="result.text" rows="13"></textarea>
+          <div class="result-actions">
+            <button class="btn-primary" @click="saveDoc(result.text)">Stáhnout dokument (.doc)</button>
+            <button class="btn-secondary" @click="step = 'landing'">Zpět na úvodní obrazovku</button>
+          </div>
+        </div>
+      </main>
+
+      <footer class="footer">
+        <span>FocusWriter</span>
+        <span>Telefon je odemčený</span>
+      </footer>
     </div>
   </template>
 </template>
 
 <style scoped>
-.done {
-  max-width: 680px;
-  margin: 2.5rem auto;
-  padding: 0 1rem;
+.result-layout {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-app);
+}
+
+.topbar {
+  height: var(--header-height);
+  background: var(--brand-dark);
+  color: #ffffff;
+  padding: 0 1.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.brand-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--brand-primary);
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.brand-name {
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.status-tag {
+  background: rgba(255, 255, 255, 0.14);
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.status-tag.ok {
+  background: var(--success);
+}
+
+.result-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+}
+
+.result-card {
+  width: 100%;
+  max-width: 740px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 2rem;
+  box-shadow: var(--shadow-md);
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
-  font-family: system-ui, -apple-system, sans-serif;
 }
+
+.result-card h1 {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--brand-dark);
+}
+
+.subtitle {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
 textarea {
   width: 100%;
-  padding: 0.85rem;
-  font-family: Georgia, serif;
-  border-radius: 8px;
-  border: 1px solid #cbd5e1;
-  box-sizing: border-box;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  line-height: 1.7;
+  color: var(--text-main);
+  resize: vertical;
 }
-.done-actions {
+
+.result-actions {
   display: flex;
-  gap: 0.6rem;
+  gap: 0.75rem;
+  margin-top: 0.35rem;
+  flex-wrap: wrap;
 }
-button {
-  padding: 0.6rem 1.1rem;
-  border-radius: 8px;
-  border: 1px solid #cbd5e1;
-  background: #fff;
+
+.btn-primary {
+  background: var(--brand-primary);
+  color: #ffffff;
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 0.7rem 1.25rem;
+  font-size: 0.95rem;
+  font-weight: 700;
   cursor: pointer;
-  font-weight: 600;
 }
-button.primary {
-  background: #1d4ed8;
-  color: #fff;
-  border-color: #1d4ed8;
+
+.btn-secondary {
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 0.7rem 1.25rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.footer {
+  height: var(--footer-height);
+  background: var(--brand-dark);
+  color: rgba(255, 255, 255, 0.75);
+  padding: 0 1.75rem;
+  font-size: 0.82rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 </style>

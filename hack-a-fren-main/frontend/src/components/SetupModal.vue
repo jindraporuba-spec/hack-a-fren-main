@@ -16,9 +16,9 @@ const templates: DocumentTemplate[] = [
 ];
 
 const difficulties = [
-  { id: 'easy', label: 'Lehká (10 s)', seconds: 10 },
-  { id: 'medium', label: 'Střední (5 s)', seconds: 5 },
-  { id: 'hard', label: 'Těžká (3 s)', seconds: 3 },
+  { id: 'easy', label: 'Lehká • 10 s', seconds: 10 },
+  { id: 'medium', label: 'Střední • 5 s', seconds: 5 },
+  { id: 'hard', label: 'Těžká • 3 s', seconds: 3 },
 ];
 
 const selectedType = ref<DocumentType>('essay');
@@ -65,81 +65,113 @@ const start = () => {
 <template>
   <div class="layout">
     <header class="topbar">
-      <button class="logo-btn" @click="emit('back')">FocusWriter</button>
-      <span class="step-badge">Krok 1 / 2 • Nastavení podmínek</span>
+      <button class="brand-btn" title="Zpět na úvodní obrazovku" @click="emit('back')">
+        <span class="brand-mark">FW</span>
+        <span class="brand-name">FocusWriter</span>
+      </button>
+      <div class="header-right">
+        <span class="step-pill">Krok 1 z 2 • Nastavení podmínek</span>
+        <button class="back-link" @click="emit('back')">← Zpět</button>
+      </div>
     </header>
 
     <main class="main-area">
       <div class="setup-card">
-        <h2>Nastavení psaní</h2>
-
-        <div class="field-group">
-          <span class="field-label">Druh formátu</span>
-          <div class="pill-row">
-            <button
-              v-for="tpl in templates"
-              :key="tpl.id"
-              type="button"
-              :class="{ active: selectedType === tpl.id }"
-              @click="selectTemplate(tpl)"
-            >
-              {{ tpl.label }}
-            </button>
+        <div class="card-accent-bar"></div>
+        <div class="card-body">
+          <div class="card-head">
+            <h1>Nastavení psaní</h1>
+            <p>Zvolte typ textu, tempo a připojte mobilní telefon.</p>
           </div>
-        </div>
 
-        <div class="field-group">
-          <span class="field-label">Obtížnost (limit nečinnosti)</span>
-          <div class="pill-row">
-            <button
-              v-for="diff in difficulties"
-              :key="diff.id"
-              type="button"
-              :class="{ active: inactivityLimit === diff.seconds }"
-              @click="inactivityLimit = diff.seconds"
-            >
-              {{ diff.label }}
-            </button>
+          <div class="field-group">
+            <span class="field-label">Druh formátu</span>
+            <div class="pill-row">
+              <button
+                v-for="tpl in templates"
+                :key="tpl.id"
+                type="button"
+                :class="{ active: selectedType === tpl.id }"
+                @click="selectTemplate(tpl)"
+              >
+                {{ tpl.label }}
+              </button>
+            </div>
           </div>
-        </div>
 
-        <div class="two-cols">
-          <label class="num-field">
-            <span>Počet slov</span>
-            <input type="number" v-model.number="targetWords" min="50" step="50" />
-          </label>
-          <label class="num-field">
-            <span>Čas (min)</span>
-            <input type="number" v-model.number="durationMinutes" min="1" max="180" />
-          </label>
-        </div>
-
-        <div class="toggles">
-          <label class="check"><input type="checkbox" v-model="usePresetStructure" /> Předvyplnit osnovu textu</label>
-          <label class="check"><input type="checkbox" v-model="requirePhoneLock" /> Zamknout telefon přes QR</label>
-        </div>
-
-        <div v-if="requirePhoneLock" class="qr-box">
-          <template v-if="!isPhoneLocked">
-            <div class="qr-bg">
-              <QrcodeVue :value="getPairingUrl()" :size="128" />
+          <div class="field-group">
+            <span class="field-label">Obtížnost (limit nečinnosti)</span>
+            <div class="pill-row">
+              <button
+                v-for="diff in difficulties"
+                :key="diff.id"
+                type="button"
+                :class="{ active: inactivityLimit === diff.seconds }"
+                @click="inactivityLimit = diff.seconds"
+              >
+                {{ diff.label }}
+              </button>
             </div>
-            <div class="qr-info">
-              <strong>Kód relace: {{ sessionId }}</strong>
-              <span>{{ isPhoneConnected ? 'Potvrďte zamknutí na mobilu' : 'Naskenujte QR kód v aplikaci FocusWriter' }}</span>
-            </div>
-          </template>
-          <strong v-else class="locked-ok">✓ Telefon je připojen a zamčen</strong>
-        </div>
+          </div>
 
-        <button class="start-btn" :disabled="!canStart" @click="start">
-          {{ canStart ? 'Přejít ke psaní →' : 'Čeká se na zamčení telefonu...' }}
-        </button>
+          <div class="two-cols">
+            <label class="num-field">
+              <span>Cílový počet slov</span>
+              <input type="number" v-model.number="targetWords" min="50" step="50" />
+            </label>
+            <label class="num-field">
+              <span>Časový limit (min)</span>
+              <input type="number" v-model.number="durationMinutes" min="1" max="180" />
+            </label>
+          </div>
+
+          <div class="toggles">
+            <label class="check">
+              <input type="checkbox" v-model="usePresetStructure" />
+              <span>Předvyplnit osnovu dokumentu</span>
+            </label>
+            <label class="check">
+              <input type="checkbox" v-model="requirePhoneLock" />
+              <span>Vyžadovat uzamčení telefonu přes QR</span>
+            </label>
+          </div>
+
+          <div v-if="requirePhoneLock" class="qr-panel" :class="{ locked: isPhoneLocked }">
+            <template v-if="!isPhoneLocked">
+              <div class="qr-frame">
+                <QrcodeVue :value="getPairingUrl()" :size="124" />
+              </div>
+              <div class="qr-details">
+                <span class="code-badge">Kód: {{ sessionId }}</span>
+                <strong>{{ isPhoneConnected ? 'Telefon připojen' : 'Čekám na naskenování' }}</strong>
+                <p>
+                  {{
+                    isPhoneConnected
+                      ? 'Klepněte na „Uzamknout telefon“ na displeji mobilu.'
+                      : 'Naskenujte QR kód v aplikaci FocusWriter v telefonu.'
+                  }}
+                </p>
+              </div>
+            </template>
+            <div v-else class="locked-banner">
+              <span class="check-icon">✓</span>
+              <div>
+                <strong>Telefon je připojen a uzamčen</strong>
+                <p>Můžete bezpečně spustit psaní.</p>
+              </div>
+            </div>
+          </div>
+
+          <button class="submit-btn" :disabled="!canStart" @click="start">
+            {{ canStart ? 'Spustit psaní →' : 'Nejprve uzamkněte telefon' }}
+          </button>
+        </div>
       </div>
     </main>
 
     <footer class="footer">
-      <span>FocusWriter • Vyberte formát, obtížnost a cílový počet slov</span>
+      <span>FocusWriter</span>
+      <span>Tip: Pokud nechcete použít mobil, zrušte zaškrtnutí QR zámku výše.</span>
     </footer>
   </div>
 </template>
@@ -149,33 +181,72 @@ const start = () => {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: #f1f5f9;
-  font-family: system-ui, -apple-system, sans-serif;
+  background: var(--bg-app);
 }
 
 .topbar {
-  background: #dc2626;
-  color: #fff;
+  height: var(--header-height);
+  background: var(--brand-dark);
+  color: #ffffff;
+  padding: 0 1.75rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.85rem 1.5rem;
 }
 
-.logo-btn {
-  background: rgba(255, 255, 255, 0.16);
+.brand-btn {
+  background: transparent;
   border: none;
-  color: #fff;
-  font-size: 1.2rem;
-  font-weight: 800;
-  padding: 0.35rem 0.8rem;
-  border-radius: 6px;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0;
   cursor: pointer;
 }
 
-.step-badge {
+.brand-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--accent-coral);
+  color: #ffffff;
+  font-weight: 800;
   font-size: 0.9rem;
-  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.brand-name {
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.step-pill {
+  background: rgba(255, 255, 255, 0.12);
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.back-link {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+  border-radius: var(--radius-sm);
+  padding: 0.35rem 0.75rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .main-area {
@@ -188,146 +259,253 @@ const start = () => {
 
 .setup-card {
   width: 100%;
-  max-width: 470px;
-  background: #ef4444;
-  color: #fff;
-  border-radius: 16px;
-  padding: 1.75rem;
-  box-shadow: 0 14px 30px rgba(220, 38, 38, 0.22);
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
+  max-width: 500px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
 }
 
-.setup-card h2 {
-  margin: 0;
-  text-align: center;
-  font-size: 1.45rem;
+.card-accent-bar {
+  height: 6px;
+  background: linear-gradient(90deg, var(--accent-coral) 0%, var(--brand-primary) 100%);
+}
+
+.card-body {
+  padding: 1.85rem 2rem 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.card-head h1 {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--brand-dark);
+  letter-spacing: -0.02em;
+}
+
+.card-head p {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  margin-top: 0.2rem;
 }
 
 .field-group {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
-}
-
-.field-label {
-  font-size: 0.85rem;
-  font-weight: 600;
-  opacity: 0.92;
-}
-
-.pill-row {
-  display: flex;
   gap: 0.45rem;
 }
 
+.field-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.pill-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
 .pill-row button {
-  flex: 1;
-  padding: 0.55rem 0.4rem;
-  border: 2px solid rgba(255, 255, 255, 0.35);
-  background: rgba(15, 23, 42, 0.16);
-  color: #fff;
-  border-radius: 8px;
+  padding: 0.6rem 0.5rem;
+  border: 1.5px solid var(--border-color);
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  border-radius: var(--radius-sm);
+  font-size: 0.86rem;
   font-weight: 600;
-  font-size: 0.85rem;
   cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.pill-row button:hover {
+  border-color: var(--accent-coral);
 }
 
 .pill-row button.active {
-  background: #fff;
-  color: #b91c1c;
-  border-color: #fff;
+  background: var(--accent-coral);
+  border-color: var(--accent-coral);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(225, 29, 72, 0.25);
 }
 
 .two-cols {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
+  gap: 0.85rem;
 }
 
 .num-field {
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
-  font-size: 0.85rem;
-  font-weight: 600;
+  gap: 0.35rem;
+}
+
+.num-field span {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-muted);
 }
 
 .num-field input {
-  padding: 0.55rem 0.65rem;
-  border-radius: 8px;
-  border: none;
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1.5px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  font-family: var(--font-mono);
   font-size: 1rem;
   font-weight: 700;
-  color: #0f172a;
+}
+
+.num-field input:focus {
+  outline: none;
+  border-color: var(--brand-primary);
+  background: #ffffff;
 }
 
 .toggles {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
-  font-size: 0.92rem;
+  gap: 0.5rem;
+  padding-top: 0.2rem;
 }
 
 .check {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.6rem;
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: var(--text-main);
   cursor: pointer;
 }
 
-.qr-box {
-  background: rgba(15, 23, 42, 0.22);
-  border-radius: 12px;
-  padding: 0.85rem;
+.check input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--brand-primary);
+}
+
+.qr-panel {
+  background: var(--bg-subtle);
+  border: 1.5px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 0.95rem;
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: 1rem;
 }
 
-.qr-bg {
-  background: #fff;
-  padding: 6px;
-  border-radius: 8px;
-  display: flex;
+.qr-panel.locked {
+  background: var(--success-tint);
+  border-color: #a7f3d0;
 }
 
-.qr-info {
+.qr-frame {
+  background: #ffffff;
+  padding: 7px;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-shrink: 0;
+}
+
+.qr-details {
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
-  font-size: 0.85rem;
+  gap: 0.25rem;
 }
 
-.locked-ok {
-  font-size: 1rem;
-  padding: 0.5rem 0;
+.code-badge {
+  align-self: flex-start;
+  background: var(--brand-tint);
+  color: var(--brand-primary);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 0.15rem 0.55rem;
+  border-radius: 6px;
 }
 
-.start-btn {
+.qr-details strong {
+  font-size: 0.94rem;
+  color: var(--text-main);
+}
+
+.qr-details p {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.locked-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  color: #065f46;
+}
+
+.check-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--success);
+  color: #ffffff;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.locked-banner strong {
+  font-size: 0.95rem;
+}
+
+.locked-banner p {
+  font-size: 0.82rem;
+  opacity: 0.85;
+}
+
+.submit-btn {
   margin-top: 0.25rem;
-  padding: 0.85rem;
+  padding: 0.9rem;
   border: none;
-  border-radius: 10px;
-  background: #0f172a;
-  color: #fff;
+  border-radius: var(--radius-md);
+  background: var(--brand-primary);
+  color: #ffffff;
   font-size: 1rem;
   font-weight: 700;
   cursor: pointer;
+  transition: background 0.15s ease;
 }
 
-.start-btn:disabled {
-  background: rgba(15, 23, 42, 0.45);
-  color: rgba(255, 255, 255, 0.7);
+.submit-btn:hover:not(:disabled) {
+  background: var(--brand-primary-hover);
+}
+
+.submit-btn:disabled {
+  background: #cbd5e1;
+  color: #64748b;
   cursor: not-allowed;
 }
 
 .footer {
-  background: #dc2626;
-  color: rgba(255, 255, 255, 0.9);
-  padding: 0.7rem 1.5rem;
-  font-size: 0.85rem;
+  height: var(--footer-height);
+  background: var(--brand-dark);
+  color: rgba(255, 255, 255, 0.75);
+  padding: 0 1.75rem;
+  font-size: 0.82rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 </style>

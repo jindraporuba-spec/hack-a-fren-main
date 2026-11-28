@@ -15,54 +15,79 @@ const emit = defineEmits<{
 <template>
   <div class="layout">
     <header class="topbar">
-      <div class="logo-box">FocusWriter</div>
-      <span class="tagline">Psaní bez rozptylování</span>
+      <div class="brand">
+        <span class="brand-mark">FW</span>
+        <span class="brand-name">FocusWriter</span>
+      </div>
+      <span class="header-note">Nástroj pro hluboké soustředění při psaní</span>
     </header>
 
-    <div class="body-grid">
+    <div class="workspace">
       <aside class="sidebar">
-        <h2>Předchozí projekty</h2>
-        <p v-if="projects.length === 0" class="empty-msg">
-          Zatím nemáte uložené žádné dokončené texty.
-        </p>
+        <div class="sidebar-head">
+          <h2>Předchozí projekty</h2>
+          <span class="count-pill">{{ projects.length }}</span>
+        </div>
+
+        <div v-if="projects.length === 0" class="empty-state">
+          <p>Zatím zde nemáte žádné dokončené texty.</p>
+          <span>Po dopsání se váš dokument automaticky uloží sem ke stažení.</span>
+        </div>
+
         <ul v-else class="project-list">
-          <li v-for="proj in projects" :key="proj.id" class="project-item">
-            <div class="proj-meta">
+          <li v-for="proj in projects" :key="proj.id" class="project-card">
+            <div class="proj-info">
               <strong>{{ proj.title }}</strong>
-              <small>{{ proj.docTypeLabel }} • {{ proj.wordCount }} slov • {{ proj.createdAt }}</small>
+              <span>{{ proj.docTypeLabel }} • {{ proj.wordCount }} slov • {{ proj.createdAt }}</span>
             </div>
             <div class="proj-actions">
-              <button class="mini-btn" @click="emit('download', proj)">.doc</button>
-              <button class="mini-btn del" title="Smazat" @click="emit('delete', proj.id)">×</button>
+              <button class="btn-doc" title="Stáhnout jako Word (.doc)" @click="emit('download', proj)">
+                .doc
+              </button>
+              <button class="btn-del" title="Odstranit projekt" @click="emit('delete', proj.id)">
+                ×
+              </button>
             </div>
           </li>
         </ul>
       </aside>
 
-      <main class="main-area">
-        <div class="cards-row">
+      <main class="content">
+        <div class="hero-grid">
           <section class="info-card">
-            <h3>Info</h3>
-            <p>
-              <strong>FocusWriter</strong> vás udrží v tempu. Jakmile přestanete psát déle než zvolený limit nečinnosti, text se začne postupně mazat.
+            <span class="eyebrow">Jak to funguje</span>
+            <h1>Pište bez pauz a bez mobilu v ruce</h1>
+            <p class="lead">
+              FocusWriter vás udrží v nepřerušeném tvůrčím toku. Jakmile přestanete psát déle než zvolený limit nečinnosti, text se začne postupně mazat.
             </p>
-            <ul>
-              <li>Vyberte si formát textu a cílový počet slov.</li>
-              <li>Volitelně uzamkněte mobilní telefon přes QR kód.</li>
-              <li>Po dopsání se telefon odemkne a text si stáhnete.</li>
+            <ul class="rules-list">
+              <li>
+                <span class="dot"></span>
+                <span>Zvolte si formát dokumentu, obtížnost a cílový počet slov.</span>
+              </li>
+              <li>
+                <span class="dot"></span>
+                <span>Spárujte a uzamkněte telefon přes QR kód, aby vás nerušila oznámení.</span>
+              </li>
+              <li>
+                <span class="dot"></span>
+                <span>Po splnění cíle se telefon automaticky odemkne a text si uložíte.</span>
+              </li>
             </ul>
           </section>
 
           <button class="start-card" @click="emit('start')">
+            <span class="start-badge">Nová relace</span>
             <span class="start-title">Start</span>
-            <span class="start-sub">Nastavit nové psaní →</span>
+            <span class="start-desc">Vybrat formát a podmínky psaní →</span>
           </button>
         </div>
       </main>
     </div>
 
     <footer class="footer">
-      <span>FocusWriter • Soustředěné psaní bez prokrastinace</span>
+      <span>FocusWriter</span>
+      <span>Soustředěné psaní bez prokrastinace</span>
     </footer>
   </div>
 </template>
@@ -72,58 +97,108 @@ const emit = defineEmits<{
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: #f1f5f9;
-  font-family: system-ui, -apple-system, sans-serif;
-  color: #0f172a;
+  background: var(--bg-app);
 }
 
 .topbar {
-  background: #1d4ed8;
-  color: #fff;
+  height: var(--header-height);
+  background: var(--brand-dark);
+  color: #ffffff;
+  padding: 0 1.75rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.85rem 1.5rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.logo-box {
-  font-size: 1.35rem;
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.brand-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--brand-primary);
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  letter-spacing: -0.02em;
+}
+
+.brand-name {
+  font-size: 1.2rem;
   font-weight: 800;
   letter-spacing: -0.02em;
 }
 
-.tagline {
-  font-size: 0.9rem;
-  opacity: 0.85;
+.header-note {
+  font-size: 0.875rem;
+  color: rgba(255, 255, 255, 0.75);
 }
 
-.body-grid {
+.workspace {
   flex: 1;
   display: grid;
-  grid-template-columns: 280px 1fr;
+  grid-template-columns: 310px 1fr;
 }
 
 .sidebar {
-  background: #dc2626;
-  color: #fff;
-  padding: 1.5rem 1.25rem;
+  background: linear-gradient(180deg, var(--accent-coral) 0%, var(--accent-coral-dark) 100%);
+  color: #ffffff;
+  padding: 1.75rem 1.35rem;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 1.1rem;
 }
 
-.sidebar h2 {
-  margin: 0;
-  font-size: 1.15rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.25);
-  padding-bottom: 0.6rem;
+.sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.22);
 }
 
-.empty-msg {
+.sidebar-head h2 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.count-pill {
+  background: rgba(255, 255, 255, 0.2);
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.empty-state {
+  background: rgba(15, 23, 42, 0.16);
+  border: 1px dashed rgba(255, 255, 255, 0.35);
+  border-radius: var(--radius-md);
+  padding: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.empty-state p {
   font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.empty-state span {
+  font-size: 0.82rem;
   opacity: 0.85;
   line-height: 1.45;
-  margin: 0;
 }
 
 .project-list {
@@ -135,146 +210,208 @@ const emit = defineEmits<{
   gap: 0.65rem;
 }
 
-.project-item {
-  background: rgba(15, 23, 42, 0.22);
-  border-radius: 8px;
-  padding: 0.65rem 0.75rem;
+.project-card {
+  background: rgba(15, 23, 42, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: var(--radius-md);
+  padding: 0.75rem 0.85rem;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 0.5rem;
+  justify-content: space-between;
+  gap: 0.65rem;
 }
 
-.proj-meta {
+.proj-info {
   display: flex;
   flex-direction: column;
+  gap: 0.15rem;
   overflow: hidden;
 }
 
-.proj-meta strong {
-  font-size: 0.92rem;
+.proj-info strong {
+  font-size: 0.9rem;
+  font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.proj-meta small {
-  font-size: 0.75rem;
+.proj-info span {
+  font-size: 0.76rem;
   opacity: 0.85;
 }
 
 .proj-actions {
   display: flex;
-  gap: 0.3rem;
+  gap: 0.35rem;
+  flex-shrink: 0;
 }
 
-.mini-btn {
-  background: #fff;
-  color: #0f172a;
+.btn-doc {
+  background: #ffffff;
+  color: var(--accent-coral-dark);
   border: none;
-  border-radius: 5px;
-  padding: 0.25rem 0.5rem;
+  border-radius: 6px;
+  padding: 0.3rem 0.55rem;
   font-size: 0.78rem;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
 }
 
-.mini-btn.del {
-  background: rgba(255, 255, 255, 0.2);
-  color: #fff;
+.btn-del {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  width: 26px;
+  height: 26px;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
 }
 
-.main-area {
+.content {
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 2.5rem;
 }
 
-.cards-row {
-  display: flex;
+.hero-grid {
+  width: 100%;
+  max-width: 880px;
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
   gap: 1.75rem;
   align-items: stretch;
-  max-width: 780px;
-  width: 100%;
 }
 
 .info-card {
-  flex: 1.4;
-  background: #2563eb;
-  color: #fff;
-  border-radius: 14px;
-  padding: 1.75rem;
-  box-shadow: 0 10px 25px rgba(37, 99, 235, 0.18);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 2.1rem;
+  box-shadow: var(--shadow-md);
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 1rem;
 }
 
-.info-card h3 {
-  margin: 0;
-  font-size: 1.4rem;
+.eyebrow {
+  display: inline-block;
+  align-self: flex-start;
+  background: var(--brand-tint);
+  color: var(--brand-primary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
 }
 
-.info-card p,
-.info-card ul {
-  margin: 0;
-  line-height: 1.55;
+.info-card h1 {
+  font-size: 1.65rem;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--brand-dark);
+}
+
+.lead {
   font-size: 0.96rem;
+  color: var(--text-muted);
+  line-height: 1.6;
 }
 
-.info-card ul {
-  padding-left: 1.2rem;
+.rules-list {
+  list-style: none;
+  padding: 0.5rem 0 0;
+  margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.65rem;
+  border-top: 1px solid var(--border-color);
+}
+
+.rules-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  font-size: 0.92rem;
+  color: var(--text-main);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--brand-primary);
+  margin-top: 0.45rem;
+  flex-shrink: 0;
 }
 
 .start-card {
-  flex: 1;
-  background: #1d4ed8;
-  color: #fff;
-  border: 3px solid #93c5fd;
-  border-radius: 14px;
-  padding: 1.75rem;
+  background: linear-gradient(145deg, var(--brand-primary) 0%, var(--brand-dark) 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: var(--radius-lg);
+  padding: 2.1rem;
+  box-shadow: var(--shadow-lg);
   cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  box-shadow: 0 10px 25px rgba(29, 78, 216, 0.22);
-  transition: transform 0.15s ease, background 0.15s ease;
+  text-align: center;
+  gap: 0.75rem;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
 }
 
 .start-card:hover {
-  background: #1e40af;
-  transform: translateY(-2px);
+  transform: translateY(-3px);
+  box-shadow: 0 24px 40px -12px rgba(79, 70, 229, 0.38);
+}
+
+.start-badge {
+  background: rgba(255, 255, 255, 0.16);
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
 }
 
 .start-title {
-  font-size: 2rem;
+  font-size: 2.35rem;
   font-weight: 800;
+  letter-spacing: -0.03em;
 }
 
-.start-sub {
-  font-size: 0.95rem;
-  opacity: 0.9;
+.start-desc {
+  font-size: 0.94rem;
+  color: rgba(255, 255, 255, 0.85);
 }
 
 .footer {
-  background: #1d4ed8;
-  color: rgba(255, 255, 255, 0.9);
-  padding: 0.7rem 1.5rem;
-  font-size: 0.85rem;
+  height: var(--footer-height);
+  background: var(--brand-dark);
+  color: rgba(255, 255, 255, 0.75);
+  padding: 0 1.75rem;
+  font-size: 0.82rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
-@media (max-width: 760px) {
-  .body-grid {
+@media (max-width: 860px) {
+  .workspace {
     grid-template-columns: 1fr;
   }
-  .cards-row {
-    flex-direction: column;
+  .hero-grid {
+    grid-template-columns: 1fr;
+  }
+  .content {
+    padding: 1.5rem;
   }
 }
 </style>
