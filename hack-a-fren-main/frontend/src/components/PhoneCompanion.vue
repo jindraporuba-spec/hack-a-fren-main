@@ -1,262 +1,413 @@
 <script setup lang="ts">
-import { ref, watch, onUnmounted } from 'vue';
+import { ref, computed, watch } from 'vue';
 import { usePhoneSync } from '../composables/usePhoneSync';
 
 const props = defineProps<{ sessionId: string }>();
-const inputSession = ref(props.sessionId.trim());
-const activeSession = ref(props.sessionId.trim());
+const inputSession = ref(props.sessionId);
+const activeSession = ref(props.sessionId);
 const confirmed = ref(false);
-const scanning = ref(false);
-const scanError = ref('');
-const videoRef = ref<HTMLVideoElement | null>(null);
+const closeBlocked = ref(false);
 
-let mediaStream: MediaStream | null = null;
-let scanTimer: number | null = null;
+const sync = ref<ReturnType<typeof usePhoneSync> | null>(
+  activeSession.value ? usePhoneSync(activeSession.value, 'phone') : null
+);
 
-const {
-  isPhoneLocked,
-  phoneCheated,
-  isSessionFinished,
-  join,
-  lockMobileScreen,
-  exitMobileApp,
-} = usePhoneSync(activeSession.value, 'phone');
-
-const parseQrPayload = (raw: string): string => {
-  const trimmed = raw.trim();
-  if (!trimmed) return '';
-  try {
-    const parsed = new URL(trimmed);
-    const s = parsed.searchParams.get('session');
-    if (s) return s.trim();
-  } catch {}
-  const match = trimmed.match(/[?&]session=([^&#]+)/);
-  if (match?.[1]) return decodeURIComponent(match[1]).trim();
-  return trimmed;
-};
-
-const applySessionCode = (rawCode: string) => {
-  const clean = parseQrPayload(rawCode);
-  if (!clean) return;
-  inputSession.value = clean;
-  activeSession.value = clean;
-  confirmed.value = false;
-  join(clean);
-};
+const isSessionFinished = computed(() => Boolean(sync.value?.isSessionFinished));
+const isPhoneLocked = computed(() => Boolean(sync.value?.isPhoneLocked));
+const phoneCheated = computed(() => Boolean(sync.value?.phoneCheated));
 
 watch(
   () => props.sessionId,
   (newId) => {
-    const clean = newId?.trim() || '';
-    if (clean && clean !== activeSession.value) {
-      applySessionCode(clean);
+    if (newId && !activeSession.value) {
+      inputSession.value = newId;
+      activeSession.value = newId;
+      sync.value = usePhoneSync(newId, 'phone');
     }
-  },
-  { immediate: true }
+  }
 );
 
-const stopScanner = () => {
-  if (scanTimer) {
-    clearInterval(scanTimer);
-    scanTimer = null;
-  }
-  if (mediaStream) {
-    mediaStream.getTracks().forEach((t) => t.stop());
-    mediaStream = null;
-  }
-  scanning.value = false;
-};
-
-const startQrScanner = async () => {
-  scanError.value = '';
-  const BarcodeDetectorCtor = (window as any).BarcodeDetector;
-  if (!BarcodeDetectorCtor || !navigator.mediaDevices?.getUserMedia) {
-    scanError.value = 'Skener není v tomto zařízení podporován – použijte fotoaparát nebo zadejte kód ručně.';
-    return;
-  }
-
-  try {
-    scanning.value = true;
-    mediaStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: 'environment' },
-    });
-    if (videoRef.value) {
-      videoRef.value.srcObject = mediaStream;
-      await videoRef.value.play();
-    }
-
-    const detector = new BarcodeDetectorCtor({ formats: ['qr_code'] });
-    scanTimer = window.setInterval(async () => {
-      if (!videoRef.value || videoRef.value.readyState < 2) return;
-      try {
-        const codes = await detector.detect(videoRef.value);
-        if (codes.length > 0 && codes[0].rawValue) {
-          const detected = codes[0].rawValue;
-          stopScanner();
-          applySessionCode(detected);
-        }
-      } catch {}
-    }, 250);
-  } catch {
-    stopScanner();
-    scanError.value = 'Nepodařilo se spustit kameru. Povolte přístup ke kameře nebo zadejte kód ručně.';
-  }
-};
-
 const connectSession = () => {
-  applySessionCode(inputSession.value);
+  const id = inputSession.value.trim();
+  if (!id) return;
+  activeSession.value = id;
+  confirmed.value = false;
+  closeBlocked.value = false;
+  sync.value = usePhoneSync(id, 'phone');
 };
 
 const lock = async () => {
-  if (!activeSession.value) return;
+  if (!sync.value) return;
   confirmed.value = true;
-  await lockMobileScreen(activeSession.value);
+  closeBlocked.value = false;
+  await sync.value.lockMobileScreen();
 };
 
-const exitApp = async () => {
-  stopScanner();
-  await exitMobileApp();
+const closeApp = async () => {
+  if (sync.value) {
+    const exited = await sync.value.exitMobileApp();
+    if (exited) return;
+  }
+  window.close();
+  closeBlocked.value = true;
 };
-
-onUnmounted(stopScanner);
 </script>
 
 <template>
-  <div class="screen" @contextmenu.prevent @selectstart.prevent>
-    <div v-if="isSessionFinished" class="center-box">
-      <p class="lock-text">Psaní dokončeno – telefon je odemčen</p>
-      <button class="exit-btn" @click="exitApp">Vypnout aplikaci</button>
-    </div>
-
-    <div v-else-if="!activeSession" class="join">
-      <p>Naskenujte QR kód nebo zadejte kód z PC</p>
-
-      <div v-if="scanning" class="scanner-box">
-        <video ref="videoRef" playsinline muted class="scanner-video"></video>
-        <button class="secondary-btn" @click="stopScanner">Zrušit skenování</button>
+  <div
+    class="screen"
+    :class="{
+      'state-locked': confirmed && isPhoneLocked && !phoneCheated && !isSessionFinished,
+      'state-cheated': confirmed && phoneCheated && !isSessionFinished,
+      'state-done': confirmed && isSessionFinished,
+    }"
+    @contextmenu.prevent
+    @selectstart.prevent
+  >
+    <!-- 1. Ruční zadání kódu -->
+    <div v-if="!activeSession" class="card">
+      <div class="pill">GUILLOTINE COMPANION</div>
+      <div class="icon-badge navy">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+        </svg>
       </div>
-      <template v-else>
-        <button class="primary-btn" @click="startQrScanner">Naskenovat QR kód</button>
-        <p v-if="scanError" class="hint">{{ scanError }}</p>
-        <input v-model="inputSession" placeholder="např. a1b2c3d4" />
-        <button @click="connectSession">Připojit ručně</button>
-      </template>
+      <h1>Spárovat s PC</h1>
+      <p class="sub">Zadejte 8znakový kód relace zobrazený na obrazovce počítače.</p>
+      <input
+        v-model="inputSession"
+        class="code-input"
+        placeholder="např. a1b2c3d4"
+        maxlength="12"
+        @keyup.enter="connectSession"
+      />
+      <button class="btn crimson" @click="connectSession">Připojit relaci</button>
     </div>
 
-    <div v-else-if="!confirmed" class="center-box">
-      <p>Relace {{ activeSession }}</p>
-      <button class="primary-btn" @click="lock">Uzamknout telefon</button>
+    <!-- 2. Připraveno k uzamčení -->
+    <div v-else-if="!confirmed" class="card">
+      <div class="pill">RELACE #{{ activeSession }}</div>
+      <div class="icon-badge crimson">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <rect x="3" y="11" width="18" height="11" rx="2.5" />
+          <path d="M7 11V7a5 5 0 0 1 9.9-1" />
+        </svg>
+      </div>
+      <h1>Připraveno k uzamčení</h1>
+      <p class="sub">Telefon se připne na obrazovku a odemkne se až po dokončení textu na PC.</p>
+      <button class="btn crimson" @click="lock">Uzamknout telefon</button>
     </div>
 
-    <div v-else class="center-box">
-      <p class="lock-text">{{ isPhoneLocked ? 'Zamčeno – neopouštějte aplikaci' : 'Odemčeno' }}</p>
-      <p v-if="phoneCheated" class="warn">Opuštěno</p>
-      <button v-if="phoneCheated" @click="lock">Zamknout znovu</button>
+    <!-- 3. Hotovo -->
+    <div v-else-if="isSessionFinished" class="card">
+      <div class="pill">RELACE DOKONČENA</div>
+      <div class="icon-badge navy">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6">
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+      </div>
+      <h1>Text dokončen!</h1>
+      <p class="sub">Gilotina byla zastavena a váš telefon je opět bezpečně odemčen.</p>
+      <button class="btn navy" @click="closeApp">Zavřít aplikaci</button>
+      <p v-if="closeBlocked" class="hint">Aplikaci můžete nyní bezpečně zavřít.</p>
+    </div>
+
+    <!-- 4. Porušení zámku (Crimson Pink poplach) -->
+    <div v-else-if="phoneCheated" class="card card-alert">
+      <div class="pill pill-light">POPLACH • ZÁMEK PORUŠEN</div>
+      <div class="icon-badge white-alert">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+          <line x1="12" y1="9" x2="12" y2="13" />
+          <line x1="12" y1="17" x2="12.01" y2="17" />
+        </svg>
+      </div>
+      <h1>Aplikace opuštěna!</h1>
+      <p class="sub">Psaní na PC bylo pozastaveno. Uzamkněte telefon znovu pro pokračování.</p>
+      <button class="btn white-navy" @click="lock">Zamknout znovu</button>
+    </div>
+
+    <!-- 5. Aktivní zámek (Navy Blue fokus režim) -->
+    <div v-else class="card card-locked">
+      <div class="pill pill-seal">RELACE #{{ activeSession }} • AKTIVNÍ</div>
+      <div class="pulse-wrap">
+        <div class="icon-badge seal-locked">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <rect x="3" y="11" width="18" height="11" rx="2.5" />
+            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+          </svg>
+        </div>
+      </div>
+      <h1>Telefon uzamčen</h1>
+      <p class="sub">Neopouštějte tuto obrazovku. Soustřeďte se na psaní na počítači.</p>
+      <div class="focus-bar">
+        <span class="focus-dot"></span>
+        <span>Fokus režim běží</span>
+      </div>
     </div>
   </div>
 </template>
 
 <style scoped>
+/* Paleta:
+   Seal blue:    #DBF2FC
+   Navy blue:    #072D59
+   Crimson pink: #FD6E88
+*/
+
 .screen {
+  --seal: #DBF2FC;
+  --navy: #072D59;
+  --crimson: #FD6E88;
+
   min-height: 100vh;
-  width: 100%;
-  background: #0f172a;
-  color: #fff;
+  background-color: var(--seal);
+  background-image:
+    radial-gradient(circle at 15% 15%, rgba(253, 110, 136, 0.14) 0%, transparent 45%),
+    radial-gradient(circle at 85% 85%, rgba(7, 45, 89, 0.08) 0%, transparent 50%);
+  color: var(--navy);
   display: flex;
   align-items: center;
   justify-content: center;
-  text-align: center;
-  font-family: sans-serif;
   padding: 1.5rem;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
   user-select: none;
-  box-sizing: border-box;
+  touch-action: none;
+  transition: background-color 0.35s ease, color 0.35s ease;
 }
 
-.center-box {
+/* Stav 5: Aktivní zámek -> hluboká Navy blue pro klid a soustředění */
+.screen.state-locked {
+  background-color: var(--navy);
+  background-image: radial-gradient(circle at 50% 35%, rgba(219, 242, 252, 0.12) 0%, transparent 60%);
+  color: var(--seal);
+}
+
+/* Stav 4: Opuštění aplikace -> výrazná Crimson pink výstraha */
+.screen.state-cheated {
+  background-color: var(--crimson);
+  background-image: radial-gradient(circle at 50% 25%, rgba(255, 255, 255, 0.25) 0%, transparent 60%);
+  color: var(--navy);
+}
+
+/* Stav 3: Dokončeno -> svěží Seal blue */
+.screen.state-done {
+  background-color: var(--seal);
+  color: var(--navy);
+}
+
+.card {
   width: 100%;
-  max-width: 22rem;
-  margin: 0 auto;
+  max-width: 360px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 2px solid var(--navy);
+  box-shadow: 0 10px 0 var(--navy);
+  border-radius: 24px;
+  padding: 2rem 1.5rem;
   display: flex;
   flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 1rem;
+  backdrop-filter: blur(8px);
+}
+
+.card-locked {
+  background: rgba(7, 45, 89, 0.65);
+  border: 2px solid rgba(219, 242, 252, 0.3);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+.card-alert {
+  background: rgba(255, 255, 255, 0.92);
+  border: 2px solid var(--navy);
+  box-shadow: 0 10px 0 var(--navy);
+}
+
+.pill {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  background: var(--seal);
+  color: var(--navy);
+  border: 1.5px solid var(--navy);
+}
+
+.pill.pill-seal {
+  background: rgba(219, 242, 252, 0.14);
+  color: var(--seal);
+  border-color: rgba(219, 242, 252, 0.45);
+}
+
+.pill.pill-light {
+  background: var(--crimson);
+  color: var(--navy);
+  border-color: var(--navy);
+}
+
+h1 {
+  margin: 0.15rem 0 0;
+  font-size: 1.65rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.sub {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  opacity: 0.85;
+}
+
+.code-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.9rem 1rem;
+  border-radius: 14px;
+  border: 2px solid var(--navy);
+  background: #ffffff;
+  color: var(--navy);
+  font-size: 1.2rem;
+  font-weight: 800;
+  font-family: monospace;
+  text-align: center;
+  letter-spacing: 0.15em;
+  outline: none;
+}
+
+.code-input:focus {
+  box-shadow: 0 0 0 3px rgba(253, 110, 136, 0.45);
+}
+
+.btn {
+  width: 100%;
+  margin-top: 0.4rem;
+  padding: 0.95rem 1.4rem;
+  border-radius: 14px;
+  border: 2px solid var(--navy);
+  font-size: 1.02rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 0 var(--navy);
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--navy);
+}
+
+.btn.crimson {
+  background: var(--crimson);
+  color: var(--navy);
+}
+
+.btn.navy {
+  background: var(--navy);
+  color: var(--seal);
+}
+
+.btn.white-navy {
+  background: var(--navy);
+  color: #ffffff;
+}
+
+.icon-badge {
+  width: 74px;
+  height: 74px;
+  border-radius: 22px;
+  display: flex;
   align-items: center;
   justify-content: center;
+  margin: 0.35rem 0;
+  border: 2px solid var(--navy);
 }
 
-.lock-text {
-  font-size: 1.15rem;
-  line-height: 1.5;
-  text-align: center;
-  margin: 0;
+.icon-badge svg {
+  width: 34px;
+  height: 34px;
 }
 
-.join {
-  width: 100%;
-  max-width: 22rem;
+.icon-badge.crimson {
+  background: var(--crimson);
+  color: var(--navy);
+}
+
+.icon-badge.navy {
+  background: var(--navy);
+  color: var(--seal);
+}
+
+.icon-badge.seal-locked {
+  background: var(--seal);
+  color: var(--navy);
+  border-color: var(--seal);
+  border-radius: 50%;
+}
+
+.icon-badge.white-alert {
+  background: var(--crimson);
+  color: var(--navy);
+}
+
+.pulse-wrap {
+  position: relative;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 0.65rem;
+  justify-content: center;
+  margin: 0.4rem 0;
 }
 
-.scanner-box {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.6rem;
-  width: 100%;
+.pulse-wrap::before {
+  content: '';
+  position: absolute;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  border: 2px solid var(--crimson);
+  animation: pulse 2.4s infinite ease-out;
 }
 
-.scanner-video {
-  width: 100%;
-  max-width: 260px;
-  border-radius: 10px;
-  border: 2px solid #38bdf8;
-  background: #000;
+@keyframes pulse {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(1.4);
+    opacity: 0;
+  }
 }
 
-input {
-  padding: 0.6rem;
-  font-size: 1rem;
-  text-align: center;
-  margin-top: 0.4rem;
-}
-
-button {
-  margin-top: 0.65rem;
-  padding: 0.75rem 1.3rem;
-  font-size: 1rem;
-  border-radius: 8px;
-  border: none;
-  cursor: pointer;
-}
-
-.primary-btn {
-  background: #2563eb;
-  color: #fff;
-  font-weight: 600;
-}
-
-.secondary-btn {
-  background: #334155;
-  color: #fff;
-}
-
-.exit-btn {
-  background: #16a34a;
-  color: #fff;
-  font-weight: 600;
-  margin-top: 1.1rem;
-}
-
-.warn {
-  color: #f87171;
-  font-weight: bold;
+.focus-bar {
   margin-top: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.9rem;
+  border-radius: 999px;
+  background: rgba(219, 242, 252, 0.12);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--seal);
+}
+
+.focus-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--crimson);
 }
 
 .hint {
-  color: #94a3b8;
+  margin: 0;
   font-size: 0.85rem;
-  margin: 0.25rem 0;
+  font-weight: 600;
+  color: var(--navy);
 }
 </style>
