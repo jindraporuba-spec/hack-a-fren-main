@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, onUnmounted } from 'vue';
 import { usePhoneSync } from '../composables/usePhoneSync';
 
 const props = defineProps<{ sessionId: string }>();
 const inputSession = ref(props.sessionId);
 const activeSession = ref(props.sessionId);
 const confirmed = ref(false);
+const closeBlocked = ref(false);
 const scanning = ref(false);
 const scanError = ref('');
 const videoRef = ref<HTMLVideoElement | null>(null);
@@ -13,14 +14,9 @@ const videoRef = ref<HTMLVideoElement | null>(null);
 let mediaStream: MediaStream | null = null;
 let scanTimer: number | null = null;
 
-const {
-  isPhoneLocked,
-  phoneCheated,
-  isSessionFinished,
-  join,
-  lockMobileScreen,
-  exitMobileApp,
-} = usePhoneSync(activeSession.value, 'phone');
+const sync = ref<ReturnType<typeof usePhoneSync> | null>(
+  activeSession.value ? usePhoneSync(activeSession.value, 'phone') : null
+);
 
 const isSessionFinished = computed(() => Boolean(sync.value?.isSessionFinished));
 const isPhoneLocked = computed(() => Boolean(sync.value?.isPhoneLocked));
@@ -37,13 +33,65 @@ watch(
   }
 );
 
-const connectSession = () => {
-  const id = inputSession.value.trim();
+const stopScanner = () => {
+  scanning.value = false;
+  if (scanTimer) {
+    clearInterval(scanTimer);
+    scanTimer = null;
+  }
+  if (mediaStream) {
+    mediaStream.getTracks().forEach((t) => t.stop());
+    mediaStream = null;
+  }
+};
+
+const connectSession = (customId?: string) => {
+  const id = (customId ?? inputSession.value).trim();
   if (!id) return;
+  stopScanner();
   activeSession.value = id;
   confirmed.value = false;
   closeBlocked.value = false;
   sync.value = usePhoneSync(id, 'phone');
+};
+
+const startScanner = async () => {
+  scanError.value = '';
+  try {
+    mediaStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment' },
+    });
+    scanning.value = true;
+    await new Promise((r) => setTimeout(r, 100));
+    if (videoRef.value) {
+      videoRef.value.srcObject = mediaStream;
+      await videoRef.value.play();
+    }
+
+    if ('BarcodeDetector' in window) {
+      const detector = new (window as any).BarcodeDetector({ formats: ['qr_code'] });
+      scanTimer = window.setInterval(async () => {
+        if (!videoRef.value || videoRef.value.readyState < 2) return;
+        try {
+          const barcodes = await detector.detect(videoRef.value);
+          if (barcodes.length > 0) {
+            const raw: string = barcodes[0].rawValue || '';
+            const match = raw.match(/session=([a-zA-Z0-9_-]+)/);
+            const extracted = match ? match[1] : raw.trim();
+            if (extracted) {
+              inputSession.value = extracted;
+              connectSession(extracted);
+            }
+          }
+        } catch {}
+      }, 300);
+    } else {
+      scanError.value = 'Tento prohlížeč nepodporuje čtečku QR, zadejte kód ručně.';
+    }
+  } catch {
+    scanError.value = 'Nelze spustit kameru. Povolte přístup ke kameře nebo zadejte kód ručně.';
+    stopScanner();
+  }
 };
 
 const lock = async () => {
@@ -61,6 +109,10 @@ const closeApp = async () => {
   window.close();
   closeBlocked.value = true;
 };
+
+onUnmounted(() => {
+  stopScanner();
+});
 </script>
 
 <template>
@@ -74,25 +126,44 @@ const closeApp = async () => {
     @contextmenu.prevent
     @selectstart.prevent
   >
-    <!-- 1. Ruční zadání kódu -->
+    <!-- 1. Spárování s PC (QR kamera nebo kód) -->
     <div v-if="!activeSession" class="card">
       <div class="pill">GUILLOTINE COMPANION</div>
-      <div class="icon-badge navy">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-        </svg>
-      </div>
-      <h1>Spárovat s PC</h1>
-      <p class="sub">Zadejte 8znakový kód relace zobrazený na obrazovce počítače.</p>
-      <input
-        v-model="inputSession"
-        class="code-input"
-        placeholder="např. a1b2c3d4"
-        maxlength="12"
-        @keyup.enter="connectSession"
-      />
-      <button class="btn crimson" @click="connectSession">Připojit relaci</button>
+
+      <template v-if="!scanning">
+        <div class="icon-badge navy">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+          </svg>
+        </div>
+        <h1>Spárovat s PC</h1>
+        <p class="sub">Naskenujte QR kód z obrazovky počítače nebo zadejte kód relace ručně.</p>
+
+        <button class="btn crimson" @click="startScanner">Naskenovat QR kód</button>
+
+        <div class="divider"><span>nebo zadejte kód</span></div>
+
+        <input
+          v-model="inputSession"
+          class="code-input"
+          placeholder="např. a1b2c3d4"
+          maxlength="12"
+          @keyup.enter="connectSession()"
+        />
+        <button class="btn navy" @click="connectSession()">Připojit relaci</button>
+      </template>
+
+      <template v-else>
+        <h1>Namiřte na QR kód</h1>
+        <div class="camera-box">
+          <video ref="videoRef" playsinline muted></video>
+          <div class="scan-frame"></div>
+        </div>
+        <button class="btn navy" @click="stopScanner">Zrušit skenování</button>
+      </template>
+
+      <p v-if="scanError" class="error-text">{{ scanError }}</p>
     </div>
 
     <!-- 2. Připraveno k uzamčení -->
@@ -123,9 +194,19 @@ const closeApp = async () => {
       <p v-if="closeBlocked" class="hint">Aplikaci můžete nyní bezpečně zavřít.</p>
     </div>
 
-    <div v-else-if="!confirmed" class="center-box">
-      <p>Relace {{ activeSession }}</p>
-      <button class="primary-btn" @click="lock">Uzamknout telefon</button>
+    <!-- 4. Porušení zámku (Crimson Pink poplach) -->
+    <div v-else-if="phoneCheated" class="card card-alert">
+      <div class="pill pill-light">POPLACH • ZÁMEK PORUŠEN</div>
+      <div class="icon-badge white-alert">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+          <line x1="12" y1="9" x2="12" y2="13" />
+          <line x1="12" y1="17" x2="12.01" y2="17" />
+        </svg>
+      </div>
+      <h1>Aplikace opuštěna!</h1>
+      <p class="sub">Psaní na PC bylo pozastaveno. Uzamkněte telefon znovu pro pokračování.</p>
+      <button class="btn white-navy" @click="lock">Zamknout znovu</button>
     </div>
 
     <!-- 5. Aktivní zámek (Navy Blue fokus režim) -->
@@ -150,269 +231,6 @@ const closeApp = async () => {
 </template>
 
 <style scoped>
-/* Paleta:
-   Seal blue:    #DBF2FC
-   Navy blue:    #072D59
-   Crimson pink: #FD6E88
-*/
-
 .screen {
   --seal: #DBF2FC;
-  --navy: #072D59;
-  --crimson: #FD6E88;
-
-  min-height: 100vh;
-  background-color: var(--seal);
-  background-image:
-    radial-gradient(circle at 15% 15%, rgba(253, 110, 136, 0.14) 0%, transparent 45%),
-    radial-gradient(circle at 85% 85%, rgba(7, 45, 89, 0.08) 0%, transparent 50%);
-  color: var(--navy);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1.5rem;
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
-  user-select: none;
-  touch-action: none;
-  transition: background-color 0.35s ease, color 0.35s ease;
-}
-
-/* Stav 5: Aktivní zámek -> hluboká Navy blue pro klid a soustředění */
-.screen.state-locked {
-  background-color: var(--navy);
-  background-image: radial-gradient(circle at 50% 35%, rgba(219, 242, 252, 0.12) 0%, transparent 60%);
-  color: var(--seal);
-}
-
-/* Stav 4: Opuštění aplikace -> výrazná Crimson pink výstraha */
-.screen.state-cheated {
-  background-color: var(--crimson);
-  background-image: radial-gradient(circle at 50% 25%, rgba(255, 255, 255, 0.25) 0%, transparent 60%);
-  color: var(--navy);
-}
-
-/* Stav 3: Dokončeno -> svěží Seal blue */
-.screen.state-done {
-  background-color: var(--seal);
-  color: var(--navy);
-}
-
-.card {
-  width: 100%;
-  max-width: 360px;
-  background: rgba(255, 255, 255, 0.72);
-  border: 2px solid var(--navy);
-  box-shadow: 0 10px 0 var(--navy);
-  border-radius: 24px;
-  padding: 2rem 1.5rem;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 1rem;
-  backdrop-filter: blur(8px);
-}
-
-.card-locked {
-  background: rgba(7, 45, 89, 0.65);
-  border: 2px solid rgba(219, 242, 252, 0.3);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
-}
-
-.card-alert {
-  background: rgba(255, 255, 255, 0.92);
-  border: 2px solid var(--navy);
-  box-shadow: 0 10px 0 var(--navy);
-}
-
-.pill {
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  padding: 0.35rem 0.85rem;
-  border-radius: 999px;
-  background: var(--seal);
-  color: var(--navy);
-  border: 1.5px solid var(--navy);
-}
-
-.pill.pill-seal {
-  background: rgba(219, 242, 252, 0.14);
-  color: var(--seal);
-  border-color: rgba(219, 242, 252, 0.45);
-}
-
-.pill.pill-light {
-  background: var(--crimson);
-  color: var(--navy);
-  border-color: var(--navy);
-}
-
-h1 {
-  margin: 0.15rem 0 0;
-  font-size: 1.65rem;
-  font-weight: 900;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-}
-
-.sub {
-  margin: 0;
-  font-size: 0.95rem;
-  line-height: 1.5;
-  opacity: 0.85;
-}
-
-.code-input {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 0.9rem 1rem;
-  border-radius: 14px;
-  border: 2px solid var(--navy);
-  background: #ffffff;
-  color: var(--navy);
-  font-size: 1.2rem;
-  font-weight: 800;
-  font-family: monospace;
-  text-align: center;
-  letter-spacing: 0.15em;
-  outline: none;
-}
-
-.code-input:focus {
-  box-shadow: 0 0 0 3px rgba(253, 110, 136, 0.45);
-}
-
-.btn {
-  width: 100%;
-  margin-top: 0.4rem;
-  padding: 0.95rem 1.4rem;
-  border-radius: 14px;
-  border: 2px solid var(--navy);
-  font-size: 1.02rem;
-  font-weight: 800;
-  cursor: pointer;
-  box-shadow: 0 4px 0 var(--navy);
-  transition: transform 0.1s ease, box-shadow 0.1s ease;
-}
-
-.btn:active {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 var(--navy);
-}
-
-.btn.crimson {
-  background: var(--crimson);
-  color: var(--navy);
-}
-
-.btn.navy {
-  background: var(--navy);
-  color: var(--seal);
-}
-
-.btn.white-navy {
-  background: var(--navy);
-  color: #ffffff;
-}
-
-.icon-badge {
-  width: 74px;
-  height: 74px;
-  border-radius: 22px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0.35rem 0;
-  border: 2px solid var(--navy);
-}
-
-.icon-badge svg {
-  width: 34px;
-  height: 34px;
-}
-
-.icon-badge.crimson {
-  background: var(--crimson);
-  color: var(--navy);
-}
-
-.icon-badge.navy {
-  background: var(--navy);
-  color: var(--seal);
-}
-
-.icon-badge.seal-locked {
-  background: var(--seal);
-  color: var(--navy);
-  border-color: var(--seal);
-  border-radius: 50%;
-}
-
-.icon-badge.white-alert {
-  background: var(--crimson);
-  color: var(--navy);
-}
-
-.pulse-wrap {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0.4rem 0;
-}
-
-.pulse-wrap::before {
-  content: '';
-  position: absolute;
-  width: 92px;
-  height: 92px;
-  border-radius: 50%;
-  border: 2px solid var(--crimson);
-  animation: pulse 2.4s infinite ease-out;
-}
-
-@keyframes pulse {
-  0% {
-    transform: scale(0.85);
-    opacity: 0.95;
-  }
-  100% {
-    transform: scale(1.4);
-    opacity: 0;
-  }
-}
-
-.focus-bar {
-  margin-top: 0.5rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.4rem 0.9rem;
-  border-radius: 999px;
-  background: rgba(219, 242, 252, 0.12);
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: var(--seal);
-}
-
-.focus-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--crimson);
-}
-
-.hint {
-  margin: 0;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--navy);
-}
-.primary-btn:disabled {
-  background: #334155;
-  color: #94a3b8;
-  cursor: not-allowed;
-}
-</style>
+  --navy
