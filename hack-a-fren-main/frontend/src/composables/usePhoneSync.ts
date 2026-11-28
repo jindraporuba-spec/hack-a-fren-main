@@ -1,6 +1,6 @@
 import { ref, onUnmounted } from 'vue';
-import { io, Socket } from 'socket.io-client';
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { io, type Socket } from 'socket.io-client';
+import { registerPlugin, Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 
 interface ScreenLockPlugin {
@@ -12,248 +12,173 @@ interface ScreenLockPlugin {
 
 const ScreenLock = registerPlugin<ScreenLockPlugin>('ScreenLock');
 
-const BACKEND_URL =
-  import.meta.env.VITE_BACKEND_URL ||
-  (typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3001');
-
-let sharedSocket: Socket | null = null;
-
-function getSocket(): Socket {
-  if (!sharedSocket) {
-    sharedSocket = io(BACKEND_URL, {
-      transports: ['websocket', 'polling'],
-      reconnection: true,
-      reconnectionAttempts: Infinity,
-      reconnectionDelay: 1000,
-    });
+const resolveBackendUrl = (): string => {
+  const envUrl = import.meta.env.VITE_BACKEND_URL?.trim();
+  if (envUrl) {
+    return envUrl.replace(/\/+$/, '');
   }
-  return sharedSocket;
-}
+  const host = window.location.hostname;
+  if (!Capacitor.isNativePlatform() && (host === 'localhost' || host === '127.0.0.1')) {
+    return 'http://localhost:3001';
+  }
+  return 'https://ack-a-fren-1.onrender.com';
+};
 
-export function usePhoneSync(sessionId: string, role: 'desktop' | 'phone') {
-  const socket = getSocket();
-  const currentSessionId = ref(sessionId.trim());
+const BACKEND_URL = resolveBackendUrl();
+
+export function usePhoneSync(initialSessionId: string, role: 'desktop' | 'phone') {
+  const currentSessionId = ref(initialSessionId.trim().toLowerCase());
   const isPhoneConnected = ref(false);
   const isPhoneLocked = ref(false);
   const phoneCheated = ref(false);
   const isSessionFinished = ref(false);
 
-  const rejoinSessionRoom = () => {
-    const id = currentSessionId.value.trim();
-    if (!id) return;
-    if (!socket.connected) {
-      socket.connect();
-      return;
-    }
-    socket.emit('join-session', { sessionId: id, role });
-  };
+  const socket: Socket = io(BACKEND_URL, {
+    transports: ['websocket', 'polling'],
+  });
 
   const join = (id = currentSessionId.value) => {
-    const cleanId = id.trim();
+    const cleanId = id.trim().toLowerCase();
     if (!cleanId) return;
     currentSessionId.value = cleanId;
     isSessionFinished.value = false;
     phoneCheated.value = false;
-    if (!socket.connected) {
-      socket.connect();
-    }
     socket.emit('join-session', { sessionId: cleanId, role });
   };
 
-  const unlockNativeScreen = async () => {
-    if (!Capacitor.isNativePlatform()) return;
+  if (currentSessionId.value) {
+    join(currentSessionId.value);
+  }
+
+  socket.on('connect', () => {
+    if (currentSessionId.value) {
+      join(currentSessionId.value);
+    }
+  });
+
+  socket.on('session-state', (s: { phoneConnected: boolean; phoneLocked: boolean; phoneCheated?: boolean }) => {
+    isPhoneConnected.value = Boolean(s.phoneConnected);
+    isPhoneLocked.value = Boolean(s.phoneLocked);
+    if (typeof s.phoneCheated === 'boolean') {
+      phoneCheated.value = s.phoneCheated;
+    }
+
+    if (role === 'phone' && isPhoneLocked.value && !phoneCheated.value && currentSessionId.value) {
+      socket.emit('phone-locked', { sessionId: currentSessionId.value });
+    }
+  });
+
+  socket.on('phone-connected', ({ connected }: { connected: boolean }) => {
+    isPhoneConnected.value = Boolean(connected);
+  });
+
+  socket.on('phone-locked', ({ locked }: { locked: boolean }) => {
+    isPhoneLocked.value = Boolean(locked);
+    if (locked) {
+      phoneCheated.value = false;
+    }
+  });
+
+  socket.on('phone-cheat-alert', () => {
+    phoneCheated.value = true;
+  });
+
+  socket.on('unlock-phone', async () => {
     try {
       await ScreenLock.stopLock();
     } catch {}
-  };
-
-  const triggerPhoneViolation = () => {
-    if (role !== 'phone') return;
-    if (!isPhoneLocked.value || isSessionFinished.value) return;
-
     isPhoneLocked.value = false;
-    phoneCheated.value = true;
-    unlockNativeScreen();
-
-    if (currentSessionId.value) {
-      socket.emit('phone-cheated', { sessionId: currentSessionId.value });
-    }
-  };
-
-  const onConnect = () => {
-    if (role === 'phone') {
-      isPhoneConnected.value = true;
-    }
-    rejoinSessionRoom();
-  };
-
-  const onDisconnect = () => {
-    if (role === 'phone') {
-      isPhoneConnected.value = false;
-    } else if (role === 'desktop') {
-      // Při ztrátě spojení se serverem okamžitě zastav psaní na PC
-      isPhoneConnected.value = false;
-      isPhoneLocked.value = false;
-    }
-  };
-
-  const onPhoneJoined = (payload?: { sessionId?: string }) => {
-    if (payload?.sessionId && payload.sessionId !== currentSessionId.value) return;
-    isPhoneConnected.value = true;
-  };
-
-  const onPhoneLeft = (payload?: { sessionId?: string }) => {
-    if (payload?.sessionId && payload.sessionId !== currentSessionId.value) return;
-    isPhoneConnected.value = false;
-    isPhoneLocked.value = false;
-    if (role === 'desktop' && !isSessionFinished.value) {
-      phoneCheated.value = true;
-    }
-  };
-
-  const onPhoneLockedEvent = (payload?: { sessionId?: string }) => {
-    if (payload?.sessionId && payload.sessionId !== currentSessionId.value) return;
-    isPhoneConnected.value = true;
-    isPhoneLocked.value = true;
     phoneCheated.value = false;
-  };
-
-  const onPhoneCheatedEvent = (payload?: { sessionId?: string }) => {
-    if (payload?.sessionId && payload.sessionId !== currentSessionId.value) return;
-    if (isSessionFinished.value) return;
-    isPhoneLocked.value = false;
-    phoneCheated.value = true;
-  };
-
-  const onSessionFinishedEvent = async (payload?: { sessionId?: string }) => {
-    if (payload?.sessionId && payload.sessionId !== currentSessionId.value) return;
     isSessionFinished.value = true;
-    isPhoneLocked.value = false;
-    phoneCheated.value = false;
-    if (role === 'phone') {
-      await unlockNativeScreen();
+  });
+
+  const getPairingUrl = () => `https://focuswriterfront.onrender.com/?session=${currentSessionId.value}`;
+
+  const markPhoneLeft = () => {
+    if (role === 'phone' && isPhoneLocked.value && !isSessionFinished.value && !phoneCheated.value) {
+      phoneCheated.value = true;
+      socket.emit('phone-left', { sessionId: currentSessionId.value });
     }
   };
 
-  socket.on('connect', onConnect);
-  socket.on('disconnect', onDisconnect);
-  socket.on('phone-joined', onPhoneJoined);
-  socket.on('phone-left', onPhoneLeft);
-  socket.on('phone-locked', onPhoneLockedEvent);
-  socket.on('phone-cheated', onPhoneCheatedEvent);
-  socket.on('session-finished', onSessionFinishedEvent);
-  socket.on('session-completed', onSessionFinishedEvent);
-
-  if (socket.connected) {
-    onConnect();
-  } else {
-    socket.connect();
-  }
-
-  const handleVisibilityChange = () => {
-    if (role !== 'phone') return;
-    if (document.visibilityState === 'hidden') {
-      triggerPhoneViolation();
-    } else if (document.visibilityState === 'visible') {
-      rejoinSessionRoom();
-      // Pokud byl mobil zamčený, ale systém vypnul obrazovku / uspal aktivitu, vynutit nové zamknutí
-      if (phoneCheated.value && currentSessionId.value) {
-        socket.emit('phone-cheated', { sessionId: currentSessionId.value });
-      }
+  const onVisibilityChange = () => {
+    if (document.hidden) {
+      markPhoneLeft();
+    } else if (currentSessionId.value) {
+      join(currentSessionId.value);
     }
   };
 
-  const handleWindowBlur = () => {
-    if (role !== 'phone') return;
-    triggerPhoneViolation();
-  };
-
-  let appStateHandle: { remove: () => Promise<void> } | null = null;
-
-  if (typeof document !== 'undefined') {
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-  }
-  if (typeof window !== 'undefined') {
-    window.addEventListener('blur', handleWindowBlur);
-  }
-
+  let appStateListener: { remove: () => Promise<void> } | null = null;
   if (role === 'phone' && Capacitor.isNativePlatform()) {
     CapApp.addListener('appStateChange', ({ isActive }) => {
       if (!isActive) {
-        triggerPhoneViolation();
-      } else {
-        rejoinSessionRoom();
-        if (phoneCheated.value && currentSessionId.value) {
-          socket.emit('phone-cheated', { sessionId: currentSessionId.value });
-        }
+        markPhoneLeft();
+      } else if (currentSessionId.value) {
+        join(currentSessionId.value);
       }
     }).then((handle) => {
-      appStateHandle = handle;
+      appStateListener = handle;
     });
   }
 
-  const lockMobileScreen = async (id = currentSessionId.value) => {
-    const cleanId = id.trim();
-    if (!cleanId) return;
-    currentSessionId.value = cleanId;
+  const lockMobileScreen = async (sessionOverride?: string) => {
+    const targetId = (sessionOverride ?? currentSessionId.value).trim().toLowerCase();
+    if (targetId) {
+      currentSessionId.value = targetId;
+      join(targetId);
+    }
+
     isSessionFinished.value = false;
     phoneCheated.value = false;
+
+    try {
+      await ScreenLock.startLock();
+    } catch {}
+
+    try {
+      await document.documentElement.requestFullscreen?.();
+      await (navigator as any).wakeLock?.request('screen');
+    } catch {}
+
     isPhoneLocked.value = true;
-
-    if (!socket.connected) {
-      socket.connect();
+    if (currentSessionId.value) {
+      socket.emit('phone-locked', { sessionId: currentSessionId.value });
     }
-    socket.emit('join-session', { sessionId: cleanId, role: 'phone' });
-    socket.emit('phone-locked', { sessionId: cleanId });
 
-    if (Capacitor.isNativePlatform()) {
-      try {
-        await ScreenLock.startLock();
-      } catch {}
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+  };
+
+  const notifySessionFinished = () => {
+    if (currentSessionId.value) {
+      socket.emit('session-finished', { sessionId: currentSessionId.value });
     }
   };
 
-  const notifySessionFinished = (id = currentSessionId.value) => {
-    const cleanId = id.trim();
-    if (!cleanId) return;
-    socket.emit('session-finished', { sessionId: cleanId });
-    socket.emit('session-completed', { sessionId: cleanId });
+  const exitMobileApp = async () => {
+    try {
+      await ScreenLock.stopLock();
+    } catch {}
+    try {
+      await ScreenLock.exitApp();
+    } catch {}
+    try {
+      await CapApp.exitApp();
+    } catch {}
+    window.close();
   };
 
-  const exitMobileApp = async (): Promise<boolean> => {
-    await unlockNativeScreen();
-    if (Capacitor.isNativePlatform()) {
-      try {
-        await ScreenLock.exitApp();
-        return true;
-      } catch {}
-    }
-    return false;
-  };
-
-  const getPairingUrl = () => {
-    const base = typeof window !== 'undefined' ? window.location.origin : BACKEND_URL;
-    return `${base}/?mode=phone&session=${encodeURIComponent(currentSessionId.value)}`;
+  const updateSystemBars = async (color: string, darkIcons: boolean) => {
+    try {
+      await ScreenLock.setSystemBarsColor({ color, darkIcons });
+    } catch {}
   };
 
   onUnmounted(() => {
-    socket.off('connect', onConnect);
-    socket.off('disconnect', onDisconnect);
-    socket.off('phone-joined', onPhoneJoined);
-    socket.off('phone-left', onPhoneLeft);
-    socket.off('phone-locked', onPhoneLockedEvent);
-    socket.off('phone-cheated', onPhoneCheatedEvent);
-    socket.off('session-finished', onSessionFinishedEvent);
-    socket.off('session-completed', onSessionFinishedEvent);
-    if (typeof document !== 'undefined') {
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-    }
-    if (typeof window !== 'undefined') {
-      window.removeEventListener('blur', handleWindowBlur);
-    }
-    if (appStateHandle) {
-      appStateHandle.remove();
-    }
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+    appStateListener?.remove();
+    socket.disconnect();
   });
 
   return {
@@ -262,10 +187,10 @@ export function usePhoneSync(sessionId: string, role: 'desktop' | 'phone') {
     phoneCheated,
     isSessionFinished,
     join,
+    getPairingUrl,
     lockMobileScreen,
-    unlockNativeScreen,
     notifySessionFinished,
     exitMobileApp,
-    getPairingUrl,
+    updateSystemBars,
   };
 }
