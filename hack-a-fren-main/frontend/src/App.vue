@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { Capacitor } from '@capacitor/core';
+import { App as CapApp } from '@capacitor/app';
 import LandingView from './components/LandingView.vue';
 import SetupModal from './components/SetupModal.vue';
 import EditorCanvas from './components/EditorCanvas.vue';
 import PhoneCompanion from './components/PhoneCompanion.vue';
-import type { SessionConfig, DocumentTemplate, SavedProject } from './types/editor';
-import { App as CapApp } from '@capacitor/app';
+import type { SessionConfig, DocumentTemplate, DocumentType, SavedProject } from './types/editor';
 
 type ScreenStep = 'landing' | 'setup' | 'editor' | 'result';
 
@@ -15,6 +15,7 @@ const STORAGE_KEY = 'focuswriter_projects_v1';
 const isPhone = ref(false);
 const phoneSession = ref('');
 const step = ref<ScreenStep>('landing');
+const preselectedDocType = ref<DocumentType | undefined>(undefined);
 const config = ref<SessionConfig | null>(null);
 const template = ref<DocumentTemplate | null>(null);
 const result = ref<{ text: string; success: boolean } | null>(null);
@@ -73,6 +74,11 @@ onMounted(async () => {
   }
 });
 
+const openSetup = (docType?: DocumentType) => {
+  preselectedDocType.value = docType;
+  step.value = 'setup';
+};
+
 const onStart = (cfg: SessionConfig, tpl: DocumentTemplate) => {
   config.value = cfg;
   template.value = tpl;
@@ -88,7 +94,7 @@ const onFinish = (text: string, success: boolean) => {
   if (plain.length > 0) {
     savedProjects.value.unshift({
       id: Date.now().toString(),
-      title: firstLine.slice(0, 42),
+      title: firstLine.slice(0, 44),
       docTypeLabel: template.value?.label || 'Text',
       wordCount: words,
       text,
@@ -112,7 +118,8 @@ const saveDoc = (text: string, filename = 'dokument.doc') => {
 };
 
 const downloadProject = (proj: SavedProject) => {
-  const safeName = proj.title.replace(/[^a-zA-Z0-9áčďéěíňóřšťúůýžÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ_-]/g, '_') || 'projekt';
+  const safeName =
+    proj.title.replace(/[^a-zA-Z0-9áčďéěíňóřšťúůýžÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ_-]/g, '_') || 'projekt';
   saveDoc(proj.text, `${safeName}.doc`);
 };
 
@@ -128,12 +135,13 @@ const deleteProject = (id: string) => {
     <LandingView
       v-if="step === 'landing'"
       :projects="savedProjects"
-      @start="step = 'setup'"
+      @start="openSetup"
       @download="downloadProject"
       @delete="deleteProject"
     />
     <SetupModal
       v-else-if="step === 'setup'"
+      :initial-doc-type="preselectedDocType"
       @back="step = 'landing'"
       @start="onStart"
     />
@@ -150,7 +158,7 @@ const deleteProject = (id: string) => {
           <span class="brand-name">FocusWriter</span>
         </div>
         <span class="status-tag" :class="{ ok: result.success }">
-          {{ result.success ? '✓ Cíl splněn' : 'Čas vypršel' }}
+          {{ result.success ? '✓ Cíl splněn • Telefon odemčen' : 'Čas vypršel • Telefon odemčen' }}
         </span>
       </header>
 
@@ -158,7 +166,7 @@ const deleteProject = (id: string) => {
         <div class="result-card">
           <h1>{{ result.success ? 'Skvělá práce, text je hotový!' : 'Časový limit vypršel' }}</h1>
           <p class="subtitle">Dokument je uložený v seznamu předchozích projektů.</p>
-          <textarea readonly :value="result.text" rows="13"></textarea>
+          <textarea readonly :value="result.text" rows="12"></textarea>
           <div class="result-actions">
             <button class="btn-primary" @click="saveDoc(result.text)">Stáhnout dokument (.doc)</button>
             <button class="btn-secondary" @click="step = 'landing'">Zpět na úvod</button>
@@ -168,7 +176,7 @@ const deleteProject = (id: string) => {
 
       <footer class="footer">
         <span>FocusWriter</span>
-        <span>Telefon je odemčený</span>
+        <span>Mobilní telefon je nyní odemčený</span>
       </footer>
     </div>
   </template>
@@ -179,7 +187,7 @@ const deleteProject = (id: string) => {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--bg-app);
+  background: var(--seal-blue);
 }
 
 .topbar {
@@ -237,14 +245,14 @@ const deleteProject = (id: string) => {
   align-items: center;
   justify-content: center;
   padding: 2rem 1rem;
-  background: radial-gradient(circle at top center, var(--seal-blue) 0%, var(--bg-app) 60%);
+  background: var(--seal-blue);
 }
 
 .result-card {
   width: 100%;
   max-width: 740px;
   background: var(--bg-surface);
-  border: 1.5px solid var(--border-color);
+  border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
   padding: 2rem;
   box-shadow: var(--shadow-md);
@@ -267,13 +275,13 @@ const deleteProject = (id: string) => {
 textarea {
   width: 100%;
   padding: 1.1rem 1.25rem;
-  border: 1.5px solid var(--border-color);
+  border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
-  background: var(--bg-app);
+  background: var(--seal-blue);
   font-family: var(--font-serif);
   font-size: 1.05rem;
   line-height: 1.7;
-  color: var(--navy-blue);
+  color: #0f172a;
   resize: vertical;
 }
 
@@ -296,13 +304,13 @@ textarea {
 }
 
 .btn-secondary {
-  background: var(--seal-blue);
+  background: var(--crimson-pink);
   color: var(--navy-blue);
-  border: 1px solid var(--border-color);
+  border: none;
   border-radius: var(--radius-sm);
   padding: 0.7rem 1.25rem;
   font-size: 0.95rem;
-  font-weight: 700;
+  font-weight: 800;
   cursor: pointer;
 }
 

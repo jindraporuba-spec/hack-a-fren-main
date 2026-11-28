@@ -1,8 +1,12 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import QrcodeVue from 'qrcode.vue';
 import type { DocumentTemplate, DocumentType, SessionConfig } from '../types/editor';
 import { usePhoneSync } from '../composables/usePhoneSync';
+
+const props = defineProps<{
+  initialDocType?: DocumentType;
+}>();
 
 const emit = defineEmits<{
   (e: 'start', config: SessionConfig, template: DocumentTemplate): void;
@@ -13,7 +17,7 @@ const templates: DocumentTemplate[] = [
   {
     id: 'essay',
     label: 'Esej',
-    description: 'Úvaha s úvodem, statí a závěrem',
+    description: 'Souvislá úvaha s úvodem, statí a závěrem',
     defaultWords: 500,
     defaultMinutes: 25,
     initialStructure: 'Název\n\nÚvod:\n\nStať:\n\nZávěr:\n',
@@ -21,7 +25,7 @@ const templates: DocumentTemplate[] = [
   {
     id: 'documentation',
     label: 'Dokumentace',
-    description: 'Technický přehled a postup',
+    description: 'Technický přehled, architektura a postup',
     defaultWords: 800,
     defaultMinutes: 40,
     initialStructure: '# Modul\n\n## Přehled\n\n## Postup\n',
@@ -29,10 +33,18 @@ const templates: DocumentTemplate[] = [
   {
     id: 'report',
     label: 'Referát',
-    description: 'Strukturovaný zápis tématu',
+    description: 'Strukturovaný zápis tématu a bodů',
     defaultWords: 600,
     defaultMinutes: 30,
     initialStructure: 'Téma:\n\n1. Úvod\n2. Body\n3. Závěr\n',
+  },
+  {
+    id: 'freewrite',
+    label: 'Volné psaní',
+    description: 'Rychlý blok bez osnovy pro rozpsání myšlenek',
+    defaultWords: 250,
+    defaultMinutes: 10,
+    initialStructure: '',
   },
 ];
 
@@ -42,11 +54,13 @@ const difficulties = [
   { id: 'hard', label: 'Těžká • 3 s', seconds: 3 },
 ];
 
-const selectedType = ref<DocumentType>('essay');
-const targetWords = ref(500);
-const durationMinutes = ref(25);
+const selectedType = ref<DocumentType>(props.initialDocType || 'essay');
+const initialTpl = templates.find((t) => t.id === selectedType.value) || templates[0];
+
+const targetWords = ref(initialTpl.defaultWords);
+const durationMinutes = ref(initialTpl.defaultMinutes);
 const inactivityLimit = ref(5);
-const usePresetStructure = ref(false);
+const usePresetStructure = ref(selectedType.value !== 'freewrite');
 const requirePhoneLock = ref(true);
 
 const sessionId =
@@ -55,15 +69,31 @@ const sessionId =
     : Math.random().toString(36).slice(2, 10);
 
 const { isPhoneConnected, isPhoneLocked, getPairingUrl } = usePhoneSync(sessionId, 'desktop');
-const currentTemplate = computed(() => templates.find((t) => t.id === selectedType.value)!);
+const currentTemplate = computed(
+  () => templates.find((t) => t.id === selectedType.value) || templates[0]
+);
 
 const selectTemplate = (tpl: DocumentTemplate) => {
   selectedType.value = tpl.id;
   targetWords.value = tpl.defaultWords;
   durationMinutes.value = tpl.defaultMinutes;
+  if (tpl.id === 'freewrite') {
+    usePresetStructure.value = false;
+  }
 };
 
-const canStart = computed(() => !requirePhoneLock.value || (isPhoneConnected.value && isPhoneLocked.value));
+watch(
+  () => props.initialDocType,
+  (newType) => {
+    if (!newType) return;
+    const tpl = templates.find((t) => t.id === newType);
+    if (tpl) selectTemplate(tpl);
+  }
+);
+
+const canStart = computed(
+  () => !requirePhoneLock.value || (isPhoneConnected.value && isPhoneLocked.value)
+);
 
 const start = () => {
   if (!canStart.value) return;
@@ -71,8 +101,8 @@ const start = () => {
     'start',
     {
       docType: selectedType.value,
-      targetWords: targetWords.value,
-      durationMinutes: durationMinutes.value,
+      targetWords: Math.max(10, Number(targetWords.value) || 500),
+      durationMinutes: Math.max(1, Number(durationMinutes.value) || 25),
       inactivityLimitSeconds: inactivityLimit.value,
       usePresetStructure: usePresetStructure.value,
       requirePhoneLock: requirePhoneLock.value,
@@ -92,7 +122,7 @@ const start = () => {
       </button>
       <div class="header-right">
         <span class="step-pill">Krok 1 z 2 • Podmínky psaní</span>
-        <button class="back-link" @click="emit('back')">← Úvod</button>
+        <button class="back-link" @click="emit('back')">← Zpět</button>
       </div>
     </header>
 
@@ -101,13 +131,13 @@ const start = () => {
         <div class="card-accent-bar"></div>
         <div class="card-body">
           <div class="card-head">
-            <h1>Nastavení relace</h1>
+            <h1>Nastavení psaní</h1>
             <p>Vyberte formát, limit nečinnosti a spárujte mobilní telefon.</p>
           </div>
 
           <div class="field-group">
             <span class="field-label">Druh formátu</span>
-            <div class="pill-row">
+            <div class="pill-row cols-4">
               <button
                 v-for="tpl in templates"
                 :key="tpl.id"
@@ -123,7 +153,7 @@ const start = () => {
 
           <div class="field-group">
             <span class="field-label">Obtížnost (limit nečinnosti)</span>
-            <div class="pill-row">
+            <div class="pill-row cols-3">
               <button
                 v-for="diff in difficulties"
                 :key="diff.id"
@@ -138,11 +168,11 @@ const start = () => {
 
           <div class="two-cols">
             <label class="num-field">
-              <span>Počet slov</span>
-              <input type="number" v-model.number="targetWords" min="50" step="50" />
+              <span>Cílový počet slov</span>
+              <input type="number" v-model.number="targetWords" min="10" step="50" />
             </label>
             <label class="num-field">
-              <span>Čas (min)</span>
+              <span>Časový limit (min)</span>
               <input type="number" v-model.number="durationMinutes" min="1" max="180" />
             </label>
           </div>
@@ -150,11 +180,11 @@ const start = () => {
           <div class="toggles">
             <label class="check">
               <input type="checkbox" v-model="usePresetStructure" />
-              <span>Předvyplnit osnovu textu</span>
+              <span>Předvyplnit osnovu dokumentu</span>
             </label>
             <label class="check">
               <input type="checkbox" v-model="requirePhoneLock" />
-              <span>Zamknout telefon přes QR kód</span>
+              <span>Vyžadovat uzamčení telefonu přes QR kód</span>
             </label>
           </div>
 
@@ -164,13 +194,15 @@ const start = () => {
                 <QrcodeVue :value="getPairingUrl()" :size="122" />
               </div>
               <div class="qr-details">
-                <span class="code-badge">Kód: {{ sessionId }}</span>
-                <strong>{{ isPhoneConnected ? 'Mobil připojen' : 'Čeká se na QR sken' }}</strong>
+                <span class="code-badge">Kód relace: {{ sessionId }}</span>
+                <strong>
+                  {{ isPhoneConnected ? 'Telefon připojen — potvrďte zámek' : 'Naskenujte QR kód v mobilu' }}
+                </strong>
                 <p>
                   {{
                     isPhoneConnected
-                      ? 'Potvrďte zamknutí na displeji telefonu.'
-                      : 'Naskenujte QR kód v aplikaci FocusWriter.'
+                      ? 'Klepněte na „Uzamknout telefon“ na displeji mobilu.'
+                      : 'Otevřete aplikaci FocusWriter v telefonu a naskenujte kód.'
                   }}
                 </p>
               </div>
@@ -178,14 +210,14 @@ const start = () => {
             <div v-else class="locked-banner">
               <span class="check-icon">✓</span>
               <div>
-                <strong>Telefon je připojen a zamčen</strong>
-                <p>Můžete spustit psaní.</p>
+                <strong>Telefon je připojen a uzamčen</strong>
+                <p>Můžete spustit soustředěné psaní.</p>
               </div>
             </div>
           </div>
 
           <button class="submit-btn" :disabled="!canStart" @click="start">
-            {{ canStart ? 'Spustit editor →' : 'Čeká se na zamčení telefonu' }}
+            {{ canStart ? 'Spustit psaní →' : 'Nejprve uzamkněte telefon' }}
           </button>
         </div>
       </div>
@@ -203,7 +235,7 @@ const start = () => {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--bg-app);
+  background: var(--seal-blue);
 }
 
 .topbar {
@@ -278,14 +310,14 @@ const start = () => {
   align-items: center;
   justify-content: center;
   padding: 2rem 1rem;
-  background: radial-gradient(circle at top center, var(--seal-blue) 0%, var(--bg-app) 60%);
+  background: var(--seal-blue);
 }
 
 .setup-card {
   width: 100%;
-  max-width: 500px;
+  max-width: 540px;
   background: var(--bg-surface);
-  border: 1.5px solid var(--border-color);
+  border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
   overflow: hidden;
@@ -293,14 +325,14 @@ const start = () => {
 
 .card-accent-bar {
   height: 6px;
-  background: linear-gradient(90deg, var(--crimson-pink) 0%, var(--navy-blue) 100%);
+  background: linear-gradient(90deg, var(--crimson-pink) 0%, var(--navy-blue) 50%, var(--crimson-pink) 100%);
 }
 
 .card-body {
   padding: 1.8rem 2rem 2rem;
   display: flex;
   flex-direction: column;
-  gap: 1.1rem;
+  gap: 1.15rem;
 }
 
 .card-head h1 {
@@ -319,21 +351,28 @@ const start = () => {
 .field-group {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 0.45rem;
 }
 
 .field-label {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 800;
-  color: var(--text-muted);
+  color: var(--navy-blue);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
 .pill-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
   gap: 0.5rem;
+}
+
+.pill-row.cols-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.pill-row.cols-3 {
+  grid-template-columns: repeat(3, 1fr);
 }
 
 .pill-row button {
@@ -342,8 +381,8 @@ const start = () => {
   background: var(--seal-blue);
   color: var(--navy-blue);
   border-radius: var(--radius-sm);
-  font-size: 0.84rem;
-  font-weight: 700;
+  font-size: 0.82rem;
+  font-weight: 800;
   cursor: pointer;
   transition: all 0.15s ease;
 }
@@ -354,9 +393,9 @@ const start = () => {
 
 .pill-row button.active {
   background: var(--crimson-pink);
-  border-color: var(--crimson-dark);
+  border-color: var(--crimson-pink);
   color: var(--navy-blue);
-  box-shadow: 0 4px 12px rgba(253, 110, 136, 0.3);
+  box-shadow: 0 4px 12px rgba(253, 110, 136, 0.28);
 }
 
 .tpl-hint {
@@ -379,7 +418,7 @@ const start = () => {
 .num-field span {
   font-size: 0.78rem;
   font-weight: 700;
-  color: var(--text-muted);
+  color: var(--navy-blue);
 }
 
 .num-field input {
@@ -387,7 +426,7 @@ const start = () => {
   padding: 0.6rem 0.75rem;
   border: 1.5px solid var(--border-color);
   border-radius: var(--radius-sm);
-  background: var(--bg-app);
+  background: var(--seal-blue);
   color: var(--navy-blue);
   font-family: var(--font-mono);
   font-size: 1rem;
@@ -419,14 +458,14 @@ const start = () => {
 .check input[type='checkbox'] {
   width: 17px;
   height: 17px;
-  accent-color: var(--navy-blue);
+  accent-color: var(--crimson-pink);
 }
 
 .qr-panel {
   background: var(--seal-blue);
   border: 1.5px solid var(--border-color);
   border-radius: var(--radius-md);
-  padding: 0.9rem;
+  padding: 0.95rem;
   display: flex;
   align-items: center;
   gap: 1rem;
@@ -455,9 +494,9 @@ const start = () => {
 .code-badge {
   align-self: flex-start;
   background: var(--navy-blue);
-  color: var(--seal-blue);
+  color: #ffffff;
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 700;
   padding: 0.15rem 0.55rem;
   border-radius: 6px;
@@ -535,5 +574,18 @@ const start = () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+@media (max-width: 560px) {
+  .pill-row.cols-4 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .qr-panel {
+    flex-direction: column;
+    text-align: center;
+  }
+  .code-badge {
+    align-self: center;
+  }
 }
 </style>

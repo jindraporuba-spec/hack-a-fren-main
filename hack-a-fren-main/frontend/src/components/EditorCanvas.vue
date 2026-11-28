@@ -19,7 +19,9 @@ const { isPhoneConnected, isPhoneLocked, phoneCheated, notifySessionFinished } =
 );
 
 const isPhoneBlocked = computed(
-  () => props.config.requirePhoneLock && (!isPhoneConnected.value || !isPhoneLocked.value || phoneCheated.value)
+  () =>
+    props.config.requirePhoneLock &&
+    (!isPhoneConnected.value || !isPhoneLocked.value || phoneCheated.value)
 );
 
 const wordCount = computed(() => {
@@ -105,7 +107,9 @@ const timeText = computed(() => {
 <template>
   <div
     class="wrap"
-    :style="{ boxShadow: `inset 0 0 ${dangerProgress * 1.6}px rgba(253,110,136,${dangerProgress / 100})` }"
+    :style="{
+      boxShadow: `inset 0 0 ${dangerProgress * 1.4}px rgba(253,110,136,${dangerProgress / 110})`,
+    }"
   >
     <header class="topbar">
       <div class="left-group">
@@ -122,8 +126,10 @@ const timeText = computed(() => {
 
       <div class="right-group">
         <span v-if="phoneCheated" class="alert-pill">MOBIL OPUŠTĚN</span>
-        <span v-else-if="props.config.requirePhoneLock && !isPhoneConnected" class="alert-pill">MOBIL ODPOJEN</span>
-        <span v-else-if="status === 'danger' && !goalReached" class="alert-pill">MAŽE SE TEXT</span>
+        <span v-else-if="props.config.requirePhoneLock && !isPhoneConnected" class="alert-pill">
+          MOBIL ODPOJEN
+        </span>
+        <span v-else-if="status === 'danger' && !goalReached" class="alert-pill">MAŽE SE TEXT!</span>
 
         <div class="metric-pill words" :class="{ reached: goalReached }">
           <span class="metric-label">Poč. slov</span>
@@ -144,6 +150,7 @@ const timeText = computed(() => {
     <div class="idle-track">
       <div
         class="idle-bar"
+        :class="{ danger: status === 'danger' && !goalReached }"
         :style="{ width: `${goalReached ? 0 : dangerProgress}%` }"
       ></div>
     </div>
@@ -162,11 +169,17 @@ const timeText = computed(() => {
 
         <div v-if="isPhoneBlocked" class="lock-overlay">
           <div class="lock-box">
-            <strong>{{ phoneCheated ? 'Telefon opustil aplikaci' : 'Čeká se na zamčený telefon' }}</strong>
+            <strong>
+              {{
+                phoneCheated
+                  ? 'Telefon opustil aplikaci'
+                  : 'Čeká se na připojený a zamčený telefon'
+              }}
+            </strong>
             <p>
               {{
                 phoneCheated
-                  ? 'Vraťte se do aplikace FocusWriter v telefonu a znovu ji uzamkněte.'
+                  ? 'Psaní je pozastaveno. Vraťte se do aplikace FocusWriter v telefonu a znovu ji uzamkněte.'
                   : 'Psaní se odemkne ihned po potvrzení zámku na mobilu.'
               }}
             </p>
@@ -176,8 +189,11 @@ const timeText = computed(() => {
     </main>
 
     <footer class="footer">
-      <span>Formát: {{ template.label }}</span>
-      <span>Limit nečinnosti: {{ config.inactivityLimitSeconds }} s</span>
+      <span>
+        Formát: <strong>{{ template.label }}</strong> • Limit nečinnosti:
+        <strong>{{ config.inactivityLimitSeconds }} s</strong>
+      </span>
+      <span class="char-counter">{{ content.length }} znaků</span>
     </footer>
   </div>
 </template>
@@ -187,7 +203,7 @@ const timeText = computed(() => {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--bg-app);
+  background: var(--seal-blue);
 }
 
 .topbar {
@@ -237,22 +253,24 @@ const timeText = computed(() => {
   display: flex;
   gap: 0.35rem;
   padding-left: 1rem;
-  border-left: 1px solid rgba(219, 242, 252, 0.22);
+  border-left: 1px solid rgba(219, 242, 252, 0.2);
 }
 
 .toolbar button {
   width: 32px;
   height: 32px;
-  border: 1px solid rgba(219, 242, 252, 0.25);
+  border: 1px solid rgba(219, 242, 252, 0.22);
   border-radius: 7px;
-  background: rgba(219, 242, 252, 0.1);
+  background: rgba(219, 242, 252, 0.08);
   color: #ffffff;
   font-size: 0.9rem;
   cursor: pointer;
+  transition: background 0.15s ease;
 }
 
 .toolbar button:hover:not(:disabled) {
-  background: rgba(219, 242, 252, 0.22);
+  background: var(--crimson-pink);
+  color: var(--navy-blue);
 }
 
 .right-group {
@@ -287,8 +305,9 @@ const timeText = computed(() => {
 }
 
 .metric-label {
-  font-weight: 700;
-  opacity: 0.85;
+  font-weight: 800;
+  font-size: 0.78rem;
+  opacity: 0.88;
 }
 
 .metric-val {
@@ -297,11 +316,11 @@ const timeText = computed(() => {
 }
 
 .alert-pill {
-  background: var(--crimson-soft);
-  color: var(--crimson-dark);
+  background: var(--crimson-pink);
+  color: var(--navy-blue);
   padding: 0.38rem 0.75rem;
   border-radius: var(--radius-sm);
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 800;
 }
 
@@ -311,30 +330,35 @@ const timeText = computed(() => {
   border: none;
   border-radius: var(--radius-sm);
   padding: 0.45rem 0.95rem;
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   font-weight: 700;
   cursor: pointer;
   box-shadow: 0 4px 12px rgba(13, 148, 136, 0.3);
 }
 
 .idle-track {
-  height: 4px;
+  height: 6px;
   width: 100%;
-  background: var(--seal-blue);
+  background: var(--border-color);
+  overflow: hidden;
 }
 
 .idle-bar {
   height: 100%;
+  background: var(--navy-blue);
+  transition: width 0.1s linear, background-color 0.15s ease;
+}
+
+.idle-bar.danger {
   background: var(--crimson-pink);
-  transition: width 0.1s linear;
 }
 
 .desk {
   flex: 1;
-  padding: 2.25rem 1.25rem;
+  padding: 2rem 1.25rem;
   display: flex;
   justify-content: center;
-  background: radial-gradient(circle at top center, var(--seal-blue) 0%, var(--bg-app) 55%);
+  background: var(--seal-blue);
 }
 
 .sheet-container {
@@ -345,18 +369,18 @@ const timeText = computed(() => {
 
 .sheet {
   width: 100%;
-  min-height: 68vh;
+  min-height: 66vh;
   background: var(--bg-surface);
-  border: 1.5px solid var(--border-color);
-  border-top: 4px solid var(--navy-blue);
+  border: 1px solid var(--border-color);
+  border-top: 4px solid var(--crimson-pink);
   border-radius: var(--radius-md);
-  padding: 2.75rem 3rem;
+  padding: 2.5rem 2.85rem;
   box-shadow: var(--shadow-md);
   outline: none;
   font-family: var(--font-serif);
   font-size: 1.125rem;
   line-height: 1.75;
-  color: var(--text-main);
+  color: #0f172a;
   white-space: pre-wrap;
 }
 
@@ -370,7 +394,7 @@ const timeText = computed(() => {
   position: absolute;
   inset: 0;
   border-radius: var(--radius-md);
-  background: rgba(7, 45, 89, 0.68);
+  background: rgba(7, 45, 89, 0.72);
   backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
@@ -381,10 +405,10 @@ const timeText = computed(() => {
 .lock-box {
   background: #ffffff;
   color: var(--navy-blue);
-  border: 1.5px solid var(--border-color);
+  border: 2px solid var(--crimson-pink);
   border-radius: var(--radius-md);
   padding: 1.5rem 1.75rem;
-  max-width: 380px;
+  max-width: 390px;
   text-align: center;
   box-shadow: var(--shadow-lg);
 }
@@ -411,9 +435,13 @@ const timeText = computed(() => {
   justify-content: space-between;
 }
 
+.char-counter {
+  font-family: var(--font-mono);
+}
+
 @media (max-width: 640px) {
   .sheet {
-    padding: 1.5rem;
+    padding: 1.4rem;
   }
 }
 </style>

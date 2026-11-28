@@ -1,4 +1,4 @@
-export type DocumentType = 'essay' | 'documentation' | 'report';
+export type DocumentType = 'essay' | 'documentation' | 'report' | 'freewrite';
 
 export type SessionStatus = 'idle' | 'active' | 'danger' | 'completed' | 'failed';
 

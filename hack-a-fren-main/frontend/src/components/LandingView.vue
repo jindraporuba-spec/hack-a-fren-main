@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { SavedProject } from '../types/editor';
+import type { DocumentType, SavedProject } from '../types/editor';
 
 const props = defineProps<{
   projects: SavedProject[];
 }>();
 
 const emit = defineEmits<{
-  (e: 'start'): void;
+  (e: 'start', docType?: DocumentType): void;
   (e: 'download', project: SavedProject): void;
   (e: 'delete', id: string): void;
 }>();
@@ -15,6 +15,43 @@ const emit = defineEmits<{
 const totalWords = computed(() =>
   props.projects.reduce((sum, item) => sum + (item.wordCount || 0), 0)
 );
+
+const quickPresets: {
+  id: DocumentType;
+  label: string;
+  words: number;
+  minutes: number;
+  desc: string;
+}[] = [
+  {
+    id: 'essay',
+    label: 'Esej',
+    words: 500,
+    minutes: 25,
+    desc: 'Souvislá úvaha s úvodem, statí a závěrem.',
+  },
+  {
+    id: 'documentation',
+    label: 'Dokumentace',
+    words: 800,
+    minutes: 40,
+    desc: 'Technický přehled, architektura a postup.',
+  },
+  {
+    id: 'report',
+    label: 'Referát',
+    words: 600,
+    minutes: 30,
+    desc: 'Strukturované zpracování tématu a bodů.',
+  },
+  {
+    id: 'freewrite',
+    label: 'Volné psaní',
+    words: 250,
+    minutes: 10,
+    desc: 'Rychlý blok bez osnovy pro rozpsání myšlenek.',
+  },
+];
 </script>
 
 <template>
@@ -40,7 +77,7 @@ const totalWords = computed(() =>
             <span>Dokumentů</span>
           </div>
           <div class="stat-box">
-            <strong>{{ totalWords }}</strong>
+            <strong>{{ totalWords.toLocaleString('cs-CZ') }}</strong>
             <span>Napsaných slov</span>
           </div>
         </div>
@@ -53,7 +90,7 @@ const totalWords = computed(() =>
         <ul v-else class="project-list">
           <li v-for="proj in projects" :key="proj.id" class="project-card">
             <div class="proj-info">
-              <strong>{{ proj.title }}</strong>
+              <strong :title="proj.title">{{ proj.title }}</strong>
               <span>{{ proj.docTypeLabel }} • {{ proj.wordCount }} slov • {{ proj.createdAt }}</span>
             </div>
             <div class="proj-actions">
@@ -72,46 +109,81 @@ const totalWords = computed(() =>
         <div class="content-inner">
           <div class="hero-grid">
             <section class="info-card">
-              <span class="eyebrow">Pravidla režimu</span>
-              <h1>Pište plynule bez pauz a bez vyrušování</h1>
+              <span class="eyebrow">Jak to funguje</span>
+              <h1>Pište v kuse. Bez pauz a bez mobilu v ruce.</h1>
               <p class="lead">
-                FocusWriter drží vaše tempo. Jakmile přestanete psát déle než nastavený limit nečinnosti, text se začne postupně mazat.
+                FocusWriter vás udrží v tvůrčím tempu. Jakmile přestanete psát déle než zvolený limit nečinnosti, text se začne postupně odmazávat.
               </p>
-              <ul class="rules-list">
-                <li>
-                  <span class="dot"></span>
-                  <span>Vyberte formát dokumentu, obtížnost a cílový počet slov.</span>
-                </li>
-                <li>
-                  <span class="dot"></span>
-                  <span>Naskenujte QR kód v mobilní aplikaci a uzamkněte telefon.</span>
-                </li>
-                <li>
-                  <span class="dot"></span>
-                  <span>Po dopsání se telefon odemkne a dokument si stáhnete.</span>
-                </li>
-              </ul>
+
+              <div class="steps-mini">
+                <div class="step-box">
+                  <span class="step-code">01 / Cíl</span>
+                  <strong>Zvolíš formát a slova</strong>
+                </div>
+                <div class="step-box pink">
+                  <span class="step-code">02 / Zámek</span>
+                  <strong>QR kódem zamkneš mobil</strong>
+                </div>
+                <div class="step-box">
+                  <span class="step-code">03 / Export</span>
+                  <strong>Po dopsání stáhneš .doc</strong>
+                </div>
+              </div>
             </section>
 
             <button class="start-card" @click="emit('start')">
-              <span class="start-badge">Nová relace</span>
+              <span class="start-badge">Nová psací relace</span>
               <span class="start-title">Start</span>
-              <span class="start-desc">Nastavit formát a podmínky →</span>
+              <span class="start-desc">Nastavit parametry psaní a spárovat telefon →</span>
             </button>
           </div>
 
+          <section class="preset-section">
+            <div class="section-head">
+              <h2>Rychlý start podle formátu</h2>
+              <span>Kliknutím předvyplníte nastavení</span>
+            </div>
+            <div class="preset-grid">
+              <button
+                v-for="item in quickPresets"
+                :key="item.id"
+                class="preset-card"
+                @click="emit('start', item.id)"
+              >
+                <div class="preset-top">
+                  <strong>{{ item.label }}</strong>
+                  <span class="preset-words">{{ item.words }} slov</span>
+                </div>
+                <p>{{ item.desc }}</p>
+                <div class="preset-foot">
+                  <span>Limit {{ item.minutes }} min</span>
+                  <span class="preset-cta">Vybrat →</span>
+                </div>
+              </button>
+            </div>
+          </section>
+
           <section class="highlights-grid">
             <div class="highlight-box">
-              <strong>Hlídač nečinnosti</strong>
-              <span>Plynulé odpočítávání a mazání znaků při delší pauze.</span>
+              <span class="hl-badge pink">⏱</span>
+              <div>
+                <strong>Mazání při pauze</strong>
+                <p>Limit 3–10 s udrží plynulý tok psaní bez zdlouhavého váhání.</p>
+              </div>
             </div>
             <div class="highlight-box">
-              <strong>QR párování s mobilem</strong>
-              <span>Okamžitý přenos kódu relace i upozornění při opuštění aplikace.</span>
+              <span class="hl-badge navy">QR</span>
+              <div>
+                <strong>Zámek telefonu přes QR</strong>
+                <p>Mobilní aplikace uzamkne obrazovku a hlídá, zda relaci neopustíte.</p>
+              </div>
             </div>
             <div class="highlight-box">
-              <strong>Export do .doc</strong>
-              <span>Rychlé stažení hotového textu i archiv předchozích projektů.</span>
+              <span class="hl-badge seal">.doc</span>
+              <div>
+                <strong>Okamžitý export</strong>
+                <p>Text zůstane v historii a kdykoli ho stáhnete ve formátu pro Word.</p>
+              </div>
             </div>
           </section>
         </div>
@@ -120,7 +192,7 @@ const totalWords = computed(() =>
 
     <footer class="footer">
       <span>FocusWriter</span>
-      <span>Seal Blue • Navy Blue • Crimson Pink</span>
+      <span>Soustředěné psaní bez prokrastinace</span>
     </footer>
   </div>
 </template>
@@ -130,7 +202,7 @@ const totalWords = computed(() =>
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--bg-app);
+  background: var(--seal-blue);
 }
 
 .topbar {
@@ -177,7 +249,7 @@ const totalWords = computed(() =>
 .workspace {
   flex: 1;
   display: grid;
-  grid-template-columns: 315px 1fr;
+  grid-template-columns: 325px 1fr;
 }
 
 .sidebar {
@@ -187,7 +259,7 @@ const totalWords = computed(() =>
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  border-right: 1px solid var(--crimson-dark);
+  border-right: 1px solid rgba(7, 45, 89, 0.12);
 }
 
 .sidebar-head {
@@ -206,11 +278,11 @@ const totalWords = computed(() =>
 
 .count-pill {
   background: var(--navy-blue);
-  color: var(--seal-blue);
-  padding: 0.15rem 0.6rem;
+  color: #ffffff;
+  padding: 0.15rem 0.65rem;
   border-radius: 999px;
   font-family: var(--font-mono);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 700;
 }
 
@@ -221,31 +293,29 @@ const totalWords = computed(() =>
 }
 
 .stat-box {
-  background: rgba(255, 255, 255, 0.55);
-  border: 1px solid rgba(7, 45, 89, 0.12);
-  border-radius: var(--radius-sm);
-  padding: 0.6rem 0.7rem;
+  background: var(--navy-blue);
+  color: #ffffff;
+  border-radius: var(--radius-md);
+  padding: 0.7rem 0.8rem;
   display: flex;
   flex-direction: column;
 }
 
 .stat-box strong {
   font-family: var(--font-mono);
-  font-size: 1.1rem;
+  font-size: 1.05rem;
   font-weight: 700;
-  color: var(--navy-blue);
 }
 
 .stat-box span {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--navy-blue);
-  opacity: 0.8;
+  font-size: 0.72rem;
+  color: var(--seal-blue);
+  opacity: 0.9;
 }
 
 .empty-state {
-  background: rgba(255, 255, 255, 0.45);
-  border: 1px dashed rgba(7, 45, 89, 0.28);
+  background: rgba(255, 255, 255, 0.5);
+  border: 1px dashed rgba(7, 45, 89, 0.3);
   border-radius: var(--radius-md);
   padding: 1.1rem;
   display: flex;
@@ -271,13 +341,14 @@ const totalWords = computed(() =>
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
+  overflow-y: auto;
 }
 
 .project-card {
   background: #ffffff;
-  border: 1px solid rgba(7, 45, 89, 0.14);
+  border: 1px solid rgba(7, 45, 89, 0.15);
   border-radius: var(--radius-md);
-  padding: 0.7rem 0.8rem;
+  padding: 0.72rem 0.82rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -341,13 +412,13 @@ const totalWords = computed(() =>
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 2.25rem;
-  background: radial-gradient(circle at top right, var(--seal-blue) 0%, var(--bg-app) 62%);
+  padding: 2rem 2.25rem;
+  background: var(--seal-blue);
 }
 
 .content-inner {
   width: 100%;
-  max-width: 900px;
+  max-width: 960px;
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
@@ -355,20 +426,21 @@ const totalWords = computed(() =>
 
 .hero-grid {
   display: grid;
-  grid-template-columns: 1.45fr 1fr;
+  grid-template-columns: 1.5fr 1fr;
   gap: 1.5rem;
   align-items: stretch;
 }
 
 .info-card {
   background: var(--bg-surface);
-  border: 1.5px solid var(--border-color);
+  border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
-  padding: 2rem;
+  padding: 1.85rem;
   box-shadow: var(--shadow-md);
   display: flex;
   flex-direction: column;
-  gap: 0.95rem;
+  justify-content: space-between;
+  gap: 1.1rem;
 }
 
 .eyebrow {
@@ -376,7 +448,7 @@ const totalWords = computed(() =>
   align-self: flex-start;
   background: var(--seal-blue);
   color: var(--navy-blue);
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -385,51 +457,62 @@ const totalWords = computed(() =>
 }
 
 .info-card h1 {
-  font-size: 1.6rem;
+  font-size: 1.65rem;
   font-weight: 800;
-  line-height: 1.25;
+  line-height: 1.22;
   letter-spacing: -0.02em;
   color: var(--navy-blue);
+  margin-top: 0.65rem;
 }
 
 .lead {
-  font-size: 0.95rem;
+  font-size: 0.94rem;
   color: var(--text-muted);
   line-height: 1.6;
+  margin-top: 0.55rem;
 }
 
-.rules-list {
-  list-style: none;
-  padding: 0.65rem 0 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
+.steps-mini {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.65rem;
+  padding-top: 0.85rem;
   border-top: 1px solid var(--border-color);
 }
 
-.rules-list li {
+.step-box {
+  background: var(--seal-blue);
+  border-radius: var(--radius-md);
+  padding: 0.65rem 0.75rem;
   display: flex;
-  align-items: flex-start;
-  gap: 0.65rem;
-  font-size: 0.9rem;
-  color: var(--navy-blue);
-  font-weight: 500;
+  flex-direction: column;
+  gap: 0.2rem;
 }
 
-.dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--crimson-pink);
-  margin-top: 0.45rem;
-  flex-shrink: 0;
+.step-box.pink {
+  background: var(--crimson-soft);
+}
+
+.step-code {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--navy-blue);
+}
+
+.step-box.pink .step-code {
+  color: var(--crimson-dark);
+}
+
+.step-box strong {
+  font-size: 0.8rem;
+  color: var(--navy-blue);
 }
 
 .start-card {
   background: var(--navy-blue);
   color: #ffffff;
-  border: 2px solid var(--navy-blue);
+  border: 2px solid var(--crimson-pink);
   border-radius: var(--radius-lg);
   padding: 2rem;
   box-shadow: var(--shadow-lg);
@@ -440,12 +523,11 @@ const totalWords = computed(() =>
   justify-content: center;
   text-align: center;
   gap: 0.7rem;
-  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+  transition: transform 0.18s ease, background 0.18s ease;
 }
 
 .start-card:hover {
   background: var(--navy-deep);
-  border-color: var(--crimson-pink);
   transform: translateY(-3px);
 }
 
@@ -454,12 +536,13 @@ const totalWords = computed(() =>
   color: var(--navy-blue);
   padding: 0.25rem 0.8rem;
   border-radius: 999px;
-  font-size: 0.78rem;
+  font-size: 0.75rem;
   font-weight: 800;
+  text-transform: uppercase;
 }
 
 .start-title {
-  font-size: 2.3rem;
+  font-size: 2.35rem;
   font-weight: 800;
   letter-spacing: -0.03em;
   color: #ffffff;
@@ -468,36 +551,160 @@ const totalWords = computed(() =>
 .start-desc {
   font-size: 0.92rem;
   color: var(--seal-blue);
+  max-width: 220px;
+}
+
+.preset-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.section-head h2 {
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--navy-blue);
+}
+
+.section-head span {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.preset-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.9rem;
+}
+
+.preset-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 1rem;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.75rem;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.preset-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--navy-blue);
+}
+
+.preset-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.preset-top strong {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--navy-blue);
+}
+
+.preset-words {
+  background: var(--seal-blue);
+  color: var(--navy-blue);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.15rem 0.45rem;
+  border-radius: 6px;
+}
+
+.preset-card p {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.preset-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid #eef6fb;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.preset-cta {
+  color: var(--crimson-dark);
+  font-weight: 800;
 }
 
 .highlights-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 1rem;
+  gap: 0.9rem;
 }
 
 .highlight-box {
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
-  border-left: 4px solid var(--crimson-pink);
   border-radius: var(--radius-md);
-  padding: 0.95rem 1.1rem;
+  padding: 0.95rem 1.05rem;
   box-shadow: var(--shadow-sm);
   display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
+  align-items: flex-start;
+  gap: 0.75rem;
 }
 
-.highlight-box strong {
-  font-size: 0.9rem;
-  font-weight: 700;
+.hl-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.hl-badge.pink {
+  background: var(--crimson-pink);
   color: var(--navy-blue);
 }
 
-.highlight-box span {
-  font-size: 0.8rem;
+.hl-badge.navy {
+  background: var(--navy-blue);
+  color: #ffffff;
+}
+
+.hl-badge.seal {
+  background: var(--seal-blue);
+  color: var(--navy-blue);
+}
+
+.highlight-box strong {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--navy-blue);
+}
+
+.highlight-box p {
+  font-size: 0.78rem;
   color: var(--text-muted);
   line-height: 1.45;
+  margin-top: 0.15rem;
 }
 
 .footer {
@@ -511,16 +718,29 @@ const totalWords = computed(() =>
   justify-content: space-between;
 }
 
+@media (max-width: 1024px) {
+  .preset-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 @media (max-width: 880px) {
   .workspace {
     grid-template-columns: 1fr;
   }
   .hero-grid,
-  .highlights-grid {
+  .highlights-grid,
+  .steps-mini {
     grid-template-columns: 1fr;
   }
   .content {
     padding: 1.4rem;
+  }
+}
+
+@media (max-width: 540px) {
+  .preset-grid {
+    grid-template-columns: 1fr;
   }
 }
 </style>
