@@ -18,42 +18,66 @@ interface SessionState {
 
 const sessions = new Map<string, SessionState>();
 
+const getOrCreateSession = (rawId: string): { id: string; state: SessionState } | null => {
+  const id = String(rawId || '').trim().toLowerCase();
+  if (!id) return null;
+  if (!sessions.has(id)) {
+    sessions.set(id, { phoneConnected: false, phoneLocked: false, phoneCheated: false });
+  }
+  return { id, state: sessions.get(id)! };
+};
+
 io.on('connection', (socket) => {
   socket.on('join-session', ({ sessionId, role }: { sessionId: string; role: 'desktop' | 'phone' }) => {
-    socket.join(sessionId);
-    if (!sessions.has(sessionId)) {
-      sessions.set(sessionId, { phoneConnected: false, phoneLocked: false, phoneCheated: false });
-    }
-    const state = sessions.get(sessionId)!;
+    const entry = getOrCreateSession(sessionId);
+    if (!entry) return;
+    const { id, state } = entry;
+
+    socket.join(id);
+
     if (role === 'phone') {
       state.phoneConnected = true;
-      io.to(sessionId).emit('phone-connected', { connected: true });
+      io.to(id).emit('phone-connected', { connected: true });
     }
-    socket.emit('session-state', state);
+
+    // Pošle aktuální stav celé místnosti (desktop okamžitě uvidí, pokud už je mobil zamčený)
+    io.to(id).emit('session-state', state);
   });
 
   socket.on('phone-locked', ({ sessionId }: { sessionId: string }) => {
-    const state = sessions.get(sessionId);
-    if (state) {
-      state.phoneLocked = true;
-      state.phoneCheated = false;
-    }
-    io.to(sessionId).emit('phone-locked', { locked: true });
+    const entry = getOrCreateSession(sessionId);
+    if (!entry) return;
+    const { id, state } = entry;
+
+    socket.join(id);
+    state.phoneConnected = true;
+    state.phoneLocked = true;
+    state.phoneCheated = false;
+
+    io.to(id).emit('phone-connected', { connected: true });
+    io.to(id).emit('phone-locked', { locked: true });
+    io.to(id).emit('session-state', state);
   });
 
   socket.on('phone-left', ({ sessionId }: { sessionId: string }) => {
-    const state = sessions.get(sessionId);
-    if (state) state.phoneCheated = true;
-    io.to(sessionId).emit('phone-cheat-alert');
+    const entry = getOrCreateSession(sessionId);
+    if (!entry) return;
+    const { id, state } = entry;
+
+    state.phoneCheated = true;
+    io.to(id).emit('phone-cheat-alert');
+    io.to(id).emit('session-state', state);
   });
 
   socket.on('session-finished', ({ sessionId }: { sessionId: string }) => {
-    const state = sessions.get(sessionId);
-    if (state) {
-      state.phoneLocked = false;
-      state.phoneCheated = false;
-    }
-    io.to(sessionId).emit('unlock-phone');
+    const entry = getOrCreateSession(sessionId);
+    if (!entry) return;
+    const { id, state } = entry;
+
+    state.phoneLocked = false;
+    state.phoneCheated = false;
+    io.to(id).emit('unlock-phone');
+    io.to(id).emit('session-state', state);
   });
 });
 
