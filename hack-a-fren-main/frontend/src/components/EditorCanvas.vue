@@ -13,7 +13,10 @@ const status = ref<SessionStatus>('active');
 const remainingSec = ref(props.config.durationMinutes * 60);
 const editorRef = ref<HTMLDivElement | null>(null);
 
-const { isPhoneConnected, isPhoneLocked, phoneCheated, notifySessionFinished } = usePhoneSync(props.config.sessionId, 'desktop');
+const { isPhoneConnected, isPhoneLocked, phoneCheated, notifySessionFinished } = usePhoneSync(
+  props.config.sessionId,
+  'desktop'
+);
 
 const isPhoneBlocked = computed(
   () => props.config.requirePhoneLock && (!isPhoneConnected.value || !isPhoneLocked.value || phoneCheated.value)
@@ -39,7 +42,9 @@ const deleteChunk = () => {
 const { dangerProgress, resetIdle, startTracking, stopTracking } = useFocusTimer(
   props.config.inactivityLimitSeconds,
   deleteChunk,
-  (s) => { status.value = s; }
+  (s) => {
+    status.value = s;
+  }
 );
 
 watch([goalReached, isPhoneBlocked], ([reached, blocked]) => {
@@ -98,7 +103,10 @@ const timeText = computed(() => {
 </script>
 
 <template>
-  <div class="wrap" :style="{ boxShadow: `inset 0 0 ${dangerProgress * 1.6}px rgba(225,29,72,${dangerProgress / 100})` }">
+  <div
+    class="wrap"
+    :style="{ boxShadow: `inset 0 0 ${dangerProgress * 1.6}px rgba(253,110,136,${dangerProgress / 100})` }"
+  >
     <header class="topbar">
       <div class="left-group">
         <div class="brand">
@@ -132,6 +140,13 @@ const timeText = computed(() => {
         </button>
       </div>
     </header>
+
+    <div class="idle-track">
+      <div
+        class="idle-bar"
+        :style="{ width: `${goalReached ? 0 : dangerProgress}%` }"
+      ></div>
+    </div>
 
     <main class="desk">
       <div class="sheet-container">
@@ -177,7 +192,7 @@ const timeText = computed(() => {
 
 .topbar {
   min-height: var(--header-height);
-  background: var(--brand-dark);
+  background: var(--navy-blue);
   color: #ffffff;
   padding: 0.5rem 1.75rem;
   display: flex;
@@ -190,7 +205,7 @@ const timeText = computed(() => {
 .left-group {
   display: flex;
   align-items: center;
-  gap: 1.25rem;
+  gap: 1.2rem;
 }
 
 .brand {
@@ -202,9 +217,9 @@ const timeText = computed(() => {
 .brand-mark {
   width: 32px;
   height: 32px;
-  border-radius: 8px;
-  background: var(--brand-primary);
-  color: #ffffff;
+  border-radius: 9px;
+  background: var(--crimson-pink);
+  color: var(--navy-blue);
   font-weight: 800;
   font-size: 0.85rem;
   display: inline-flex;
@@ -222,22 +237,22 @@ const timeText = computed(() => {
   display: flex;
   gap: 0.35rem;
   padding-left: 1rem;
-  border-left: 1px solid rgba(255, 255, 255, 0.16);
+  border-left: 1px solid rgba(219, 242, 252, 0.22);
 }
 
 .toolbar button {
   width: 32px;
   height: 32px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(219, 242, 252, 0.25);
   border-radius: 7px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(219, 242, 252, 0.1);
   color: #ffffff;
   font-size: 0.9rem;
   cursor: pointer;
 }
 
 .toolbar button:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(219, 242, 252, 0.22);
 }
 
 .right-group {
@@ -257,22 +272,23 @@ const timeText = computed(() => {
 }
 
 .metric-pill.words {
-  background: var(--brand-primary);
-  color: #ffffff;
+  background: var(--seal-blue);
+  color: var(--navy-blue);
 }
 
 .metric-pill.words.reached {
   background: var(--success);
-}
-
-.metric-pill.time {
-  background: var(--accent-coral);
   color: #ffffff;
 }
 
+.metric-pill.time {
+  background: var(--crimson-pink);
+  color: var(--navy-blue);
+}
+
 .metric-label {
+  font-weight: 700;
   opacity: 0.85;
-  font-weight: 600;
 }
 
 .metric-val {
@@ -281,13 +297,12 @@ const timeText = computed(() => {
 }
 
 .alert-pill {
-  background: #fef2f2;
-  color: var(--accent-coral-dark);
+  background: var(--crimson-soft);
+  color: var(--crimson-dark);
   padding: 0.38rem 0.75rem;
   border-radius: var(--radius-sm);
   font-size: 0.82rem;
   font-weight: 800;
-  letter-spacing: 0.03em;
 }
 
 .finish-btn {
@@ -299,7 +314,19 @@ const timeText = computed(() => {
   font-size: 0.88rem;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(5, 150, 105, 0.35);
+  box-shadow: 0 4px 12px rgba(13, 148, 136, 0.3);
+}
+
+.idle-track {
+  height: 4px;
+  width: 100%;
+  background: var(--seal-blue);
+}
+
+.idle-bar {
+  height: 100%;
+  background: var(--crimson-pink);
+  transition: width 0.1s linear;
 }
 
 .desk {
@@ -307,6 +334,7 @@ const timeText = computed(() => {
   padding: 2.25rem 1.25rem;
   display: flex;
   justify-content: center;
+  background: radial-gradient(circle at top center, var(--seal-blue) 0%, var(--bg-app) 55%);
 }
 
 .sheet-container {
@@ -319,8 +347,8 @@ const timeText = computed(() => {
   width: 100%;
   min-height: 68vh;
   background: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  border-top: 4px solid var(--brand-primary);
+  border: 1.5px solid var(--border-color);
+  border-top: 4px solid var(--navy-blue);
   border-radius: var(--radius-md);
   padding: 2.75rem 3rem;
   box-shadow: var(--shadow-md);
@@ -342,7 +370,7 @@ const timeText = computed(() => {
   position: absolute;
   inset: 0;
   border-radius: var(--radius-md);
-  background: rgba(15, 23, 42, 0.76);
+  background: rgba(7, 45, 89, 0.68);
   backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
@@ -352,7 +380,8 @@ const timeText = computed(() => {
 
 .lock-box {
   background: #ffffff;
-  color: var(--text-main);
+  color: var(--navy-blue);
+  border: 1.5px solid var(--border-color);
   border-radius: var(--radius-md);
   padding: 1.5rem 1.75rem;
   max-width: 380px;
@@ -363,7 +392,6 @@ const timeText = computed(() => {
 .lock-box strong {
   display: block;
   font-size: 1.1rem;
-  color: var(--brand-dark);
   margin-bottom: 0.4rem;
 }
 
@@ -374,8 +402,8 @@ const timeText = computed(() => {
 
 .footer {
   height: var(--footer-height);
-  background: var(--brand-dark);
-  color: rgba(255, 255, 255, 0.75);
+  background: var(--navy-blue);
+  color: var(--seal-blue);
   padding: 0 1.75rem;
   font-size: 0.82rem;
   display: flex;

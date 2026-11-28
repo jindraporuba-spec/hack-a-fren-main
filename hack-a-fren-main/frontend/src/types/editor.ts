@@ -5,6 +5,7 @@ export type SessionStatus = 'idle' | 'active' | 'danger' | 'completed' | 'failed
 export interface DocumentTemplate {
   id: DocumentType;
   label: string;
+  description: string;
   defaultWords: number;
   defaultMinutes: number;
   initialStructure: string;

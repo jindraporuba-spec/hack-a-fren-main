@@ -157,11 +157,11 @@ const deleteProject = (id: string) => {
       <main class="result-main">
         <div class="result-card">
           <h1>{{ result.success ? 'Skvělá práce, text je hotový!' : 'Časový limit vypršel' }}</h1>
-          <p class="subtitle">Dokument byl automaticky uložen do seznamu předchozích projektů.</p>
+          <p class="subtitle">Dokument je uložený v seznamu předchozích projektů.</p>
           <textarea readonly :value="result.text" rows="13"></textarea>
           <div class="result-actions">
             <button class="btn-primary" @click="saveDoc(result.text)">Stáhnout dokument (.doc)</button>
-            <button class="btn-secondary" @click="step = 'landing'">Zpět na úvodní obrazovku</button>
+            <button class="btn-secondary" @click="step = 'landing'">Zpět na úvod</button>
           </div>
         </div>
       </main>
@@ -184,7 +184,7 @@ const deleteProject = (id: string) => {
 
 .topbar {
   height: var(--header-height);
-  background: var(--brand-dark);
+  background: var(--navy-blue);
   color: #ffffff;
   padding: 0 1.75rem;
   display: flex;
@@ -201,9 +201,9 @@ const deleteProject = (id: string) => {
 .brand-mark {
   width: 34px;
   height: 34px;
-  border-radius: 9px;
-  background: var(--brand-primary);
-  color: #ffffff;
+  border-radius: 10px;
+  background: var(--crimson-pink);
+  color: var(--navy-blue);
   font-weight: 800;
   font-size: 0.9rem;
   display: inline-flex;
@@ -218,15 +218,17 @@ const deleteProject = (id: string) => {
 }
 
 .status-tag {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(219, 242, 252, 0.16);
+  color: var(--seal-blue);
   padding: 0.3rem 0.75rem;
   border-radius: 999px;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   font-weight: 700;
 }
 
 .status-tag.ok {
   background: var(--success);
+  color: #ffffff;
 }
 
 .result-main {
@@ -235,13 +237,14 @@ const deleteProject = (id: string) => {
   align-items: center;
   justify-content: center;
   padding: 2rem 1rem;
+  background: radial-gradient(circle at top center, var(--seal-blue) 0%, var(--bg-app) 60%);
 }
 
 .result-card {
   width: 100%;
   max-width: 740px;
   background: var(--bg-surface);
-  border: 1px solid var(--border-color);
+  border: 1.5px solid var(--border-color);
   border-radius: var(--radius-lg);
   padding: 2rem;
   box-shadow: var(--shadow-md);
@@ -253,7 +256,7 @@ const deleteProject = (id: string) => {
 .result-card h1 {
   font-size: 1.5rem;
   font-weight: 800;
-  color: var(--brand-dark);
+  color: var(--navy-blue);
 }
 
 .subtitle {
@@ -264,13 +267,13 @@ const deleteProject = (id: string) => {
 textarea {
   width: 100%;
   padding: 1.1rem 1.25rem;
-  border: 1px solid var(--border-color);
+  border: 1.5px solid var(--border-color);
   border-radius: var(--radius-md);
-  background: var(--bg-subtle);
+  background: var(--bg-app);
   font-family: var(--font-serif);
   font-size: 1.05rem;
   line-height: 1.7;
-  color: var(--text-main);
+  color: var(--navy-blue);
   resize: vertical;
 }
 
@@ -282,7 +285,7 @@ textarea {
 }
 
 .btn-primary {
-  background: var(--brand-primary);
+  background: var(--navy-blue);
   color: #ffffff;
   border: none;
   border-radius: var(--radius-sm);
@@ -293,20 +296,20 @@ textarea {
 }
 
 .btn-secondary {
-  background: var(--bg-subtle);
-  color: var(--text-main);
+  background: var(--seal-blue);
+  color: var(--navy-blue);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
   padding: 0.7rem 1.25rem;
   font-size: 0.95rem;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
 }
 
 .footer {
   height: var(--footer-height);
-  background: var(--brand-dark);
-  color: rgba(255, 255, 255, 0.75);
+  background: var(--navy-blue);
+  color: var(--seal-blue);
   padding: 0 1.75rem;
   font-size: 0.82rem;
   display: flex;

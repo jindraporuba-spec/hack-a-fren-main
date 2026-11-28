@@ -10,9 +10,30 @@ const emit = defineEmits<{
 }>();
 
 const templates: DocumentTemplate[] = [
-  { id: 'essay', label: 'Esej', defaultWords: 500, defaultMinutes: 25, initialStructure: 'Název\n\nÚvod:\n\nStať:\n\nZávěr:\n' },
-  { id: 'documentation', label: 'Dokumentace', defaultWords: 800, defaultMinutes: 40, initialStructure: '# Modul\n\n## Přehled\n\n## Postup\n' },
-  { id: 'report', label: 'Referát', defaultWords: 600, defaultMinutes: 30, initialStructure: 'Téma:\n\n1. Úvod\n2. Body\n3. Závěr\n' },
+  {
+    id: 'essay',
+    label: 'Esej',
+    description: 'Úvaha s úvodem, statí a závěrem',
+    defaultWords: 500,
+    defaultMinutes: 25,
+    initialStructure: 'Název\n\nÚvod:\n\nStať:\n\nZávěr:\n',
+  },
+  {
+    id: 'documentation',
+    label: 'Dokumentace',
+    description: 'Technický přehled a postup',
+    defaultWords: 800,
+    defaultMinutes: 40,
+    initialStructure: '# Modul\n\n## Přehled\n\n## Postup\n',
+  },
+  {
+    id: 'report',
+    label: 'Referát',
+    description: 'Strukturovaný zápis tématu',
+    defaultWords: 600,
+    defaultMinutes: 30,
+    initialStructure: 'Téma:\n\n1. Úvod\n2. Body\n3. Závěr\n',
+  },
 ];
 
 const difficulties = [
@@ -65,13 +86,13 @@ const start = () => {
 <template>
   <div class="layout">
     <header class="topbar">
-      <button class="brand-btn" title="Zpět na úvodní obrazovku" @click="emit('back')">
+      <button class="brand-btn" title="Zpět na úvod" @click="emit('back')">
         <span class="brand-mark">FW</span>
         <span class="brand-name">FocusWriter</span>
       </button>
       <div class="header-right">
-        <span class="step-pill">Krok 1 z 2 • Nastavení podmínek</span>
-        <button class="back-link" @click="emit('back')">← Zpět</button>
+        <span class="step-pill">Krok 1 z 2 • Podmínky psaní</span>
+        <button class="back-link" @click="emit('back')">← Úvod</button>
       </div>
     </header>
 
@@ -80,8 +101,8 @@ const start = () => {
         <div class="card-accent-bar"></div>
         <div class="card-body">
           <div class="card-head">
-            <h1>Nastavení psaní</h1>
-            <p>Zvolte typ textu, tempo a připojte mobilní telefon.</p>
+            <h1>Nastavení relace</h1>
+            <p>Vyberte formát, limit nečinnosti a spárujte mobilní telefon.</p>
           </div>
 
           <div class="field-group">
@@ -97,6 +118,7 @@ const start = () => {
                 {{ tpl.label }}
               </button>
             </div>
+            <small class="tpl-hint">{{ currentTemplate.description }}</small>
           </div>
 
           <div class="field-group">
@@ -116,11 +138,11 @@ const start = () => {
 
           <div class="two-cols">
             <label class="num-field">
-              <span>Cílový počet slov</span>
+              <span>Počet slov</span>
               <input type="number" v-model.number="targetWords" min="50" step="50" />
             </label>
             <label class="num-field">
-              <span>Časový limit (min)</span>
+              <span>Čas (min)</span>
               <input type="number" v-model.number="durationMinutes" min="1" max="180" />
             </label>
           </div>
@@ -128,27 +150,27 @@ const start = () => {
           <div class="toggles">
             <label class="check">
               <input type="checkbox" v-model="usePresetStructure" />
-              <span>Předvyplnit osnovu dokumentu</span>
+              <span>Předvyplnit osnovu textu</span>
             </label>
             <label class="check">
               <input type="checkbox" v-model="requirePhoneLock" />
-              <span>Vyžadovat uzamčení telefonu přes QR</span>
+              <span>Zamknout telefon přes QR kód</span>
             </label>
           </div>
 
           <div v-if="requirePhoneLock" class="qr-panel" :class="{ locked: isPhoneLocked }">
             <template v-if="!isPhoneLocked">
               <div class="qr-frame">
-                <QrcodeVue :value="getPairingUrl()" :size="124" />
+                <QrcodeVue :value="getPairingUrl()" :size="122" />
               </div>
               <div class="qr-details">
                 <span class="code-badge">Kód: {{ sessionId }}</span>
-                <strong>{{ isPhoneConnected ? 'Telefon připojen' : 'Čekám na naskenování' }}</strong>
+                <strong>{{ isPhoneConnected ? 'Mobil připojen' : 'Čeká se na QR sken' }}</strong>
                 <p>
                   {{
                     isPhoneConnected
-                      ? 'Klepněte na „Uzamknout telefon“ na displeji mobilu.'
-                      : 'Naskenujte QR kód v aplikaci FocusWriter v telefonu.'
+                      ? 'Potvrďte zamknutí na displeji telefonu.'
+                      : 'Naskenujte QR kód v aplikaci FocusWriter.'
                   }}
                 </p>
               </div>
@@ -156,14 +178,14 @@ const start = () => {
             <div v-else class="locked-banner">
               <span class="check-icon">✓</span>
               <div>
-                <strong>Telefon je připojen a uzamčen</strong>
-                <p>Můžete bezpečně spustit psaní.</p>
+                <strong>Telefon je připojen a zamčen</strong>
+                <p>Můžete spustit psaní.</p>
               </div>
             </div>
           </div>
 
           <button class="submit-btn" :disabled="!canStart" @click="start">
-            {{ canStart ? 'Spustit psaní →' : 'Nejprve uzamkněte telefon' }}
+            {{ canStart ? 'Spustit editor →' : 'Čeká se na zamčení telefonu' }}
           </button>
         </div>
       </div>
@@ -171,7 +193,7 @@ const start = () => {
 
     <footer class="footer">
       <span>FocusWriter</span>
-      <span>Tip: Pokud nechcete použít mobil, zrušte zaškrtnutí QR zámku výše.</span>
+      <span>Relace {{ sessionId }}</span>
     </footer>
   </div>
 </template>
@@ -186,7 +208,7 @@ const start = () => {
 
 .topbar {
   height: var(--header-height);
-  background: var(--brand-dark);
+  background: var(--navy-blue);
   color: #ffffff;
   padding: 0 1.75rem;
   display: flex;
@@ -208,9 +230,9 @@ const start = () => {
 .brand-mark {
   width: 34px;
   height: 34px;
-  border-radius: 9px;
-  background: var(--accent-coral);
-  color: #ffffff;
+  border-radius: 10px;
+  background: var(--crimson-pink);
+  color: var(--navy-blue);
   font-weight: 800;
   font-size: 0.9rem;
   display: inline-flex;
@@ -227,24 +249,25 @@ const start = () => {
 .header-right {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.9rem;
 }
 
 .step-pill {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(219, 242, 252, 0.14);
+  color: var(--seal-blue);
   padding: 0.3rem 0.75rem;
   border-radius: 999px;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 600;
 }
 
 .back-link {
   background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  border: 1px solid rgba(219, 242, 252, 0.35);
   color: #ffffff;
   border-radius: var(--radius-sm);
   padding: 0.35rem 0.75rem;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -255,13 +278,14 @@ const start = () => {
   align-items: center;
   justify-content: center;
   padding: 2rem 1rem;
+  background: radial-gradient(circle at top center, var(--seal-blue) 0%, var(--bg-app) 60%);
 }
 
 .setup-card {
   width: 100%;
   max-width: 500px;
   background: var(--bg-surface);
-  border: 1px solid var(--border-color);
+  border: 1.5px solid var(--border-color);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
   overflow: hidden;
@@ -269,20 +293,20 @@ const start = () => {
 
 .card-accent-bar {
   height: 6px;
-  background: linear-gradient(90deg, var(--accent-coral) 0%, var(--brand-primary) 100%);
+  background: linear-gradient(90deg, var(--crimson-pink) 0%, var(--navy-blue) 100%);
 }
 
 .card-body {
-  padding: 1.85rem 2rem 2rem;
+  padding: 1.8rem 2rem 2rem;
   display: flex;
   flex-direction: column;
-  gap: 1.15rem;
+  gap: 1.1rem;
 }
 
 .card-head h1 {
   font-size: 1.5rem;
   font-weight: 800;
-  color: var(--brand-dark);
+  color: var(--navy-blue);
   letter-spacing: -0.02em;
 }
 
@@ -295,12 +319,12 @@ const start = () => {
 .field-group {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 0.4rem;
 }
 
 .field-label {
-  font-size: 0.82rem;
-  font-weight: 700;
+  font-size: 0.78rem;
+  font-weight: 800;
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -313,26 +337,31 @@ const start = () => {
 }
 
 .pill-row button {
-  padding: 0.6rem 0.5rem;
+  padding: 0.6rem 0.45rem;
   border: 1.5px solid var(--border-color);
-  background: var(--bg-subtle);
-  color: var(--text-main);
+  background: var(--seal-blue);
+  color: var(--navy-blue);
   border-radius: var(--radius-sm);
-  font-size: 0.86rem;
-  font-weight: 600;
+  font-size: 0.84rem;
+  font-weight: 700;
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .pill-row button:hover {
-  border-color: var(--accent-coral);
+  border-color: var(--crimson-pink);
 }
 
 .pill-row button.active {
-  background: var(--accent-coral);
-  border-color: var(--accent-coral);
-  color: #ffffff;
-  box-shadow: 0 4px 12px rgba(225, 29, 72, 0.25);
+  background: var(--crimson-pink);
+  border-color: var(--crimson-dark);
+  color: var(--navy-blue);
+  box-shadow: 0 4px 12px rgba(253, 110, 136, 0.3);
+}
+
+.tpl-hint {
+  font-size: 0.78rem;
+  color: var(--text-muted);
 }
 
 .two-cols {
@@ -348,7 +377,7 @@ const start = () => {
 }
 
 .num-field span {
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   font-weight: 700;
   color: var(--text-muted);
 }
@@ -358,8 +387,8 @@ const start = () => {
   padding: 0.6rem 0.75rem;
   border: 1.5px solid var(--border-color);
   border-radius: var(--radius-sm);
-  background: var(--bg-subtle);
-  color: var(--text-main);
+  background: var(--bg-app);
+  color: var(--navy-blue);
   font-family: var(--font-mono);
   font-size: 1rem;
   font-weight: 700;
@@ -367,7 +396,7 @@ const start = () => {
 
 .num-field input:focus {
   outline: none;
-  border-color: var(--brand-primary);
+  border-color: var(--navy-blue);
   background: #ffffff;
 }
 
@@ -375,38 +404,37 @@ const start = () => {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  padding-top: 0.2rem;
 }
 
 .check {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  font-size: 0.92rem;
-  font-weight: 500;
-  color: var(--text-main);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--navy-blue);
   cursor: pointer;
 }
 
 .check input[type='checkbox'] {
   width: 17px;
   height: 17px;
-  accent-color: var(--brand-primary);
+  accent-color: var(--navy-blue);
 }
 
 .qr-panel {
-  background: var(--bg-subtle);
+  background: var(--seal-blue);
   border: 1.5px solid var(--border-color);
   border-radius: var(--radius-md);
-  padding: 0.95rem;
+  padding: 0.9rem;
   display: flex;
   align-items: center;
   gap: 1rem;
 }
 
 .qr-panel.locked {
-  background: var(--success-tint);
-  border-color: #a7f3d0;
+  background: var(--success-soft);
+  border-color: #99f6e4;
 }
 
 .qr-frame {
@@ -426,22 +454,22 @@ const start = () => {
 
 .code-badge {
   align-self: flex-start;
-  background: var(--brand-tint);
-  color: var(--brand-primary);
+  background: var(--navy-blue);
+  color: var(--seal-blue);
   font-family: var(--font-mono);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 700;
   padding: 0.15rem 0.55rem;
   border-radius: 6px;
 }
 
 .qr-details strong {
-  font-size: 0.94rem;
-  color: var(--text-main);
+  font-size: 0.92rem;
+  color: var(--navy-blue);
 }
 
 .qr-details p {
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   color: var(--text-muted);
   line-height: 1.4;
 }
@@ -449,8 +477,8 @@ const start = () => {
 .locked-banner {
   display: flex;
   align-items: center;
-  gap: 0.85rem;
-  color: #065f46;
+  gap: 0.8rem;
+  color: #115e59;
 }
 
 .check-icon {
@@ -467,20 +495,20 @@ const start = () => {
 }
 
 .locked-banner strong {
-  font-size: 0.95rem;
+  font-size: 0.94rem;
 }
 
 .locked-banner p {
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   opacity: 0.85;
 }
 
 .submit-btn {
-  margin-top: 0.25rem;
+  margin-top: 0.2rem;
   padding: 0.9rem;
   border: none;
   border-radius: var(--radius-md);
-  background: var(--brand-primary);
+  background: var(--navy-blue);
   color: #ffffff;
   font-size: 1rem;
   font-weight: 700;
@@ -489,7 +517,7 @@ const start = () => {
 }
 
 .submit-btn:hover:not(:disabled) {
-  background: var(--brand-primary-hover);
+  background: var(--navy-deep);
 }
 
 .submit-btn:disabled {
@@ -500,8 +528,8 @@ const start = () => {
 
 .footer {
   height: var(--footer-height);
-  background: var(--brand-dark);
-  color: rgba(255, 255, 255, 0.75);
+  background: var(--navy-blue);
+  color: var(--seal-blue);
   padding: 0 1.75rem;
   font-size: 0.82rem;
   display: flex;
