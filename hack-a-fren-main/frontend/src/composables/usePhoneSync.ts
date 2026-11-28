@@ -37,39 +37,55 @@ export function usePhoneSync(initialSessionId: string, role: 'desktop' | 'phone'
     transports: ['websocket', 'polling'],
   });
 
-  const join = (id = currentSessionId.value) => {
+  const join = (id = currentSessionId.value, resetCheated = role === 'phone') => {
     const cleanId = id.trim().toLowerCase();
     if (!cleanId) return;
     currentSessionId.value = cleanId;
     isSessionFinished.value = false;
-    phoneCheated.value = false;
+    if (resetCheated) {
+      phoneCheated.value = false;
+    }
     socket.emit('join-session', { sessionId: cleanId, role });
   };
 
   if (currentSessionId.value) {
-    join(currentSessionId.value);
+    join(currentSessionId.value, true);
   }
 
   socket.on('connect', () => {
     if (currentSessionId.value) {
-      join(currentSessionId.value);
+      socket.emit('join-session', { sessionId: currentSessionId.value, role });
     }
   });
 
   socket.on('session-state', (s: { phoneConnected: boolean; phoneLocked: boolean; phoneCheated?: boolean }) => {
+    if (role === 'desktop') {
+      if (s.phoneCheated) {
+        phoneCheated.value = true;
+        isPhoneLocked.value = false;
+        isPhoneConnected.value = Boolean(s.phoneConnected);
+        return;
+      }
+      if (!phoneCheated.value) {
+        isPhoneConnected.value = Boolean(s.phoneConnected);
+        isPhoneLocked.value = Boolean(s.phoneLocked);
+      }
+      return;
+    }
+
     isPhoneConnected.value = Boolean(s.phoneConnected);
     isPhoneLocked.value = Boolean(s.phoneLocked);
     if (typeof s.phoneCheated === 'boolean') {
       phoneCheated.value = s.phoneCheated;
     }
-
-    if (role === 'phone' && isPhoneLocked.value && !phoneCheated.value && currentSessionId.value) {
-      socket.emit('phone-locked', { sessionId: currentSessionId.value });
-    }
   });
 
   socket.on('phone-connected', ({ connected }: { connected: boolean }) => {
     isPhoneConnected.value = Boolean(connected);
+    if (!connected && role === 'desktop' && isPhoneLocked.value && !isSessionFinished.value) {
+      isPhoneLocked.value = false;
+      phoneCheated.value = true;
+    }
   });
 
   socket.on('phone-locked', ({ locked }: { locked: boolean }) => {
@@ -80,6 +96,7 @@ export function usePhoneSync(initialSessionId: string, role: 'desktop' | 'phone'
   });
 
   socket.on('phone-cheat-alert', () => {
+    isPhoneLocked.value = false;
     phoneCheated.value = true;
   });
 
@@ -97,6 +114,7 @@ export function usePhoneSync(initialSessionId: string, role: 'desktop' | 'phone'
   const markPhoneLeft = () => {
     if (role === 'phone' && isPhoneLocked.value && !isSessionFinished.value && !phoneCheated.value) {
       phoneCheated.value = true;
+      isPhoneLocked.value = false;
       socket.emit('phone-left', { sessionId: currentSessionId.value });
     }
   };
@@ -105,7 +123,7 @@ export function usePhoneSync(initialSessionId: string, role: 'desktop' | 'phone'
     if (document.hidden) {
       markPhoneLeft();
     } else if (currentSessionId.value) {
-      join(currentSessionId.value);
+      socket.emit('join-session', { sessionId: currentSessionId.value, role });
     }
   };
 
@@ -115,7 +133,7 @@ export function usePhoneSync(initialSessionId: string, role: 'desktop' | 'phone'
       if (!isActive) {
         markPhoneLeft();
       } else if (currentSessionId.value) {
-        join(currentSessionId.value);
+        socket.emit('join-session', { sessionId: currentSessionId.value, role });
       }
     }).then((handle) => {
       appStateListener = handle;
@@ -126,7 +144,7 @@ export function usePhoneSync(initialSessionId: string, role: 'desktop' | 'phone'
     const targetId = (sessionOverride ?? currentSessionId.value).trim().toLowerCase();
     if (targetId) {
       currentSessionId.value = targetId;
-      join(targetId);
+      join(targetId, true);
     }
 
     isSessionFinished.value = false;

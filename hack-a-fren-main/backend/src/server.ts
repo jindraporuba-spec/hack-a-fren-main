@@ -46,6 +46,9 @@ io.on('connection', (socket) => {
 
     if (role === 'phone') {
       state.phoneConnected = true;
+      if (state.phoneCheated) {
+        state.phoneLocked = false;
+      }
       io.to(id).emit('phone-connected', { connected: true });
     }
 
@@ -75,6 +78,8 @@ io.on('connection', (socket) => {
 
     socket.join(id);
     socketMeta.set(socket.id, { sessionId: id, role: 'phone' });
+    state.phoneConnected = false;
+    state.phoneLocked = false;
     state.phoneCheated = true;
 
     io.to(id).emit('phone-cheat-alert');
@@ -105,7 +110,8 @@ io.on('connection', (socket) => {
     const { id, state } = entry;
 
     state.phoneConnected = false;
-    if (state.phoneLocked) {
+    if (state.phoneLocked || state.phoneCheated) {
+      state.phoneLocked = false;
       state.phoneCheated = true;
       io.to(id).emit('phone-cheat-alert');
     }
