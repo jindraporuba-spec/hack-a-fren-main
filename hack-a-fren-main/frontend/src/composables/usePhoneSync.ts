@@ -7,6 +7,8 @@ interface ScreenLockPlugin {
   startLock(): Promise<void>;
   stopLock(): Promise<void>;
   exitApp(): Promise<void>;
+  setSystemBarsColor(options: { color: string; darkIcons: boolean }): Promise<void>;
+
 }
 
 const ScreenLock = registerPlugin<ScreenLockPlugin>('ScreenLock');
