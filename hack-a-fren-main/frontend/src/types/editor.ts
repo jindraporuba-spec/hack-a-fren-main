@@ -1,5 +1,7 @@
 export type DocumentType = 'essay' | 'documentation' | 'report';
 
+export type SessionStatus = 'idle' | 'active' | 'danger' | 'completed' | 'failed';
+
 export interface DocumentTemplate {
   id: DocumentType;
   label: string;
@@ -18,4 +20,12 @@ export interface SessionConfig {
   sessionId: string;
 }
 
-export type SessionStatus = 'active' | 'danger';
+export interface SavedProject {
+  id: string;
+  title: string;
+  docTypeLabel: string;
+  wordCount: number;
+  text: string;
+  createdAt: string;
+  success: boolean;
+}

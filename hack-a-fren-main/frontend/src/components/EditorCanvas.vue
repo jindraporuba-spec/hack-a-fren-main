@@ -98,23 +98,29 @@ const timeText = computed(() => {
 </script>
 
 <template>
-  <div class="wrap" :style="{ boxShadow: `inset 0 0 ${dangerProgress * 1.5}px rgba(220,38,38,${dangerProgress / 100})` }">
+  <div class="wrap" :style="{ boxShadow: `inset 0 0 ${dangerProgress * 1.6}px rgba(220,38,38,${dangerProgress / 100})` }">
     <header class="bar">
-      <div>
-        <button :disabled="isPhoneBlocked" @click="format('bold')"><b>B</b></button>
-        <button :disabled="isPhoneBlocked" @click="format('italic')"><i>I</i></button>
-        <button :disabled="isPhoneBlocked" @click="format('underline')"><u>U</u></button>
+      <div class="left-controls">
+        <span class="logo-pill">FocusWriter</span>
+        <div class="format-btns">
+          <button :disabled="isPhoneBlocked" @click="format('bold')"><b>B</b></button>
+          <button :disabled="isPhoneBlocked" @click="format('italic')"><i>I</i></button>
+          <button :disabled="isPhoneBlocked" @click="format('underline')"><u>U</u></button>
+        </div>
       </div>
-      <div class="info">
+
+      <div class="right-stats">
         <span v-if="phoneCheated" class="warn">MOBIL OPUŠTĚN</span>
         <span v-else-if="props.config.requirePhoneLock && !isPhoneConnected" class="warn">MOBIL ODPOJEN</span>
         <span v-else-if="status === 'danger' && !goalReached" class="warn">MAŽE SE TEXT</span>
-        <span>{{ timeText }}</span>
-        <span>{{ wordCount }}/{{ config.targetWords }}</span>
+
+        <span class="stat-words">Poč. slov: {{ wordCount }} / {{ config.targetWords }}</span>
+        <span class="stat-time">Čas: {{ timeText }}</span>
         <button v-if="goalReached" class="done-btn" @click="finish(true)">Ukončit a odemknout mobil</button>
       </div>
     </header>
-    <div class="paper-bg">
+
+    <main class="paper-bg">
       <div class="paper-wrap">
         <div
           ref="editorRef"
@@ -129,20 +135,157 @@ const timeText = computed(() => {
           <p>{{ phoneCheated ? 'Telefon opustil relaci.' : 'Čeká se na připojený a zamčený telefon.' }}</p>
         </div>
       </div>
-    </div>
+    </main>
+
+    <footer class="footer">
+      <span>Formát: {{ template.label }} • Limit nečinnosti: {{ config.inactivityLimitSeconds }} s</span>
+    </footer>
   </div>
 </template>
 
 <style scoped>
-.wrap { min-height: 100vh; background: #f1f5f9; display: flex; flex-direction: column; }
-.bar { background: #fff; padding: .6rem 1.2rem; border-bottom: 1px solid #cbd5e1; display: flex; justify-content: space-between; align-items: center; }
-.bar button { margin-right: .25rem; padding: .3rem .6rem; cursor: pointer; }
-.info { display: flex; gap: 1rem; align-items: center; font-family: sans-serif; }
-.done-btn { background: #16a34a; color: #fff; border: none; border-radius: 4px; padding: .4rem .75rem; font-weight: 600; }
-.warn { color: #dc2626; font-weight: bold; }
-.paper-bg { flex: 1; padding: 2rem; display: flex; justify-content: center; }
-.paper-wrap { position: relative; }
-.paper { position: relative; width: 210mm; min-height: 297mm; background: #fff; padding: 25mm; outline: none; font-family: Georgia, serif; font-size: 12pt; line-height: 1.6; white-space: pre-wrap; }
-.paper.empty::before { content: attr(data-placeholder); color: #94a3b8; pointer-events: none; }
-.lock-overlay { position: absolute; inset: 0; background: rgba(15, 23, 42, 0.72); color: #fff; display: flex; align-items: center; justify-content: center; text-align: center; padding: 2rem; font-family: sans-serif; font-size: 1.1rem; }
+.wrap {
+  min-height: 100vh;
+  background: #f1f5f9;
+  display: flex;
+  flex-direction: column;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+.bar {
+  background: #3b0764;
+  color: #fff;
+  padding: 0.7rem 1.4rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.left-controls {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.logo-pill {
+  background: rgba(255, 255, 255, 0.16);
+  padding: 0.35rem 0.75rem;
+  border-radius: 6px;
+  font-weight: 800;
+  font-size: 1.05rem;
+}
+
+.format-btns button {
+  margin-right: 0.25rem;
+  padding: 0.3rem 0.65rem;
+  border: none;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #0f172a;
+  cursor: pointer;
+}
+
+.right-stats {
+  display: flex;
+  gap: 0.55rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.stat-words {
+  background: #2563eb;
+  color: #fff;
+  padding: 0.4rem 0.75rem;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.stat-time {
+  background: #dc2626;
+  color: #fff;
+  padding: 0.4rem 0.75rem;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.done-btn {
+  background: #16a34a;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 0.45rem 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.warn {
+  background: #fef2f2;
+  color: #dc2626;
+  padding: 0.35rem 0.65rem;
+  border-radius: 6px;
+  font-weight: 800;
+  font-size: 0.85rem;
+}
+
+.paper-bg {
+  flex: 1;
+  padding: 2rem 1rem;
+  display: flex;
+  justify-content: center;
+}
+
+.paper-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 820px;
+}
+
+.paper {
+  position: relative;
+  width: 100%;
+  min-height: 62vh;
+  background: #fff;
+  border: 3px solid #1d4ed8;
+  border-radius: 12px;
+  padding: 2rem 2.25rem;
+  box-sizing: border-box;
+  outline: none;
+  font-family: Georgia, serif;
+  font-size: 12pt;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
+}
+
+.paper.empty::before {
+  content: attr(data-placeholder);
+  color: #94a3b8;
+  pointer-events: none;
+}
+
+.lock-overlay {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.78);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 2rem;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.footer {
+  background: #3b0764;
+  color: rgba(255, 255, 255, 0.88);
+  padding: 0.65rem 1.4rem;
+  font-size: 0.85rem;
+}
 </style>
