@@ -50,12 +50,16 @@ const { dangerProgress, resetIdle, startTracking, stopTracking } = useFocusTimer
 );
 
 watch([goalReached, isPhoneBlocked], ([reached, blocked]) => {
+  if (blocked && editorRef.value) {
+    editorRef.value.blur();
+  }
   if (reached || blocked) {
     stopTracking();
     status.value = 'active';
   } else {
     resetIdle();
     startTracking();
+    editorRef.value?.focus();
   }
 });
 
@@ -75,6 +79,14 @@ const finish = (success: boolean) => {
 const onInput = () => {
   if (isPhoneBlocked.value) return;
   if (editorRef.value) content.value = editorRef.value.innerText;
+  if (!goalReached.value) resetIdle();
+};
+
+const onKeydown = (e: KeyboardEvent) => {
+  if (isPhoneBlocked.value) {
+    e.preventDefault();
+    return;
+  }
   if (!goalReached.value) resetIdle();
 };
 
@@ -164,7 +176,7 @@ const timeText = computed(() => {
           :data-placeholder="template.initialStructure"
           :contenteditable="!isPhoneBlocked"
           @input="onInput"
-          @keydown="!goalReached && !isPhoneBlocked && resetIdle()"
+          @keydown="onKeydown"
         ></div>
 
         <div v-if="isPhoneBlocked" class="lock-overlay">
@@ -172,14 +184,14 @@ const timeText = computed(() => {
             <strong>
               {{
                 phoneCheated
-                  ? 'Telefon opustil aplikaci'
+                  ? 'Telefon opustil aplikaci nebo byl odpojen'
                   : 'Čeká se na připojený a zamčený telefon'
               }}
             </strong>
             <p>
               {{
                 phoneCheated
-                  ? 'Psaní je pozastaveno. Vraťte se do aplikace FocusWriter v telefonu a znovu ji uzamkněte.'
+                  ? 'Psaní je pozastaveno. Otevřete FocusWriter v telefonu a znovu jej uzamkněte.'
                   : 'Psaní se odemkne ihned po potvrzení zámku na mobilu.'
               }}
             </p>
@@ -400,6 +412,7 @@ const timeText = computed(() => {
   align-items: center;
   justify-content: center;
   padding: 2rem;
+  z-index: 20;
 }
 
 .lock-box {

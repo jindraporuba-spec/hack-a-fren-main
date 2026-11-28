@@ -1,6 +1,9 @@
 package cz.focuswriter.app
 
+import android.app.ActivityManager
+import android.content.Context
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -36,7 +39,10 @@ class ScreenLockPlugin : Plugin() {
     fun startLock(call: PluginCall) {
         activity.runOnUiThread {
             try {
-                activity.startLockTask()
+                MainActivity.isScreenLockActive = true
+                if (!isInLockTaskMode()) {
+                    activity.startLockTask()
+                }
                 call.resolve()
             } catch (e: Exception) {
                 call.reject(e.message)
@@ -48,7 +54,10 @@ class ScreenLockPlugin : Plugin() {
     fun stopLock(call: PluginCall) {
         activity.runOnUiThread {
             try {
-                activity.stopLockTask()
+                MainActivity.isScreenLockActive = false
+                if (isInLockTaskMode()) {
+                    activity.stopLockTask()
+                }
                 call.resolve()
             } catch (e: Exception) {
                 call.reject(e.message)
@@ -60,8 +69,11 @@ class ScreenLockPlugin : Plugin() {
     fun exitApp(call: PluginCall) {
         activity.runOnUiThread {
             try {
+                MainActivity.isScreenLockActive = false
                 try {
-                    activity.stopLockTask()
+                    if (isInLockTaskMode()) {
+                        activity.stopLockTask()
+                    }
                 } catch (_: Exception) {}
                 activity.finishAndRemoveTask()
                 call.resolve()
@@ -75,9 +87,24 @@ class ScreenLockPlugin : Plugin() {
             }
         }
     }
+
+    private fun isInLockTaskMode(): Boolean {
+        val am = activity.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return false
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            am.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
+        } else {
+            @Suppress("DEPRECATION")
+            am.isInLockTaskMode
+        }
+    }
 }
 
 class MainActivity : BridgeActivity() {
+    companion object {
+        @Volatile
+        var isScreenLockActive: Boolean = false
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         registerPlugin(ScreenLockPlugin::class.java)
         super.onCreate(savedInstanceState)
@@ -88,5 +115,14 @@ class MainActivity : BridgeActivity() {
         val controller = WindowInsetsControllerCompat(window, window.decorView)
         controller.isAppearanceLightStatusBars = true
         controller.isAppearanceLightNavigationBars = true
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (isScreenLockActive) {
+            try {
+                startLockTask()
+            } catch (_: Exception) {}
+        }
     }
 }

@@ -4,9 +4,10 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 
 interface ScreenLockPlugin {
-  startLockTask(): Promise<void>;
-  stopLockTask(): Promise<void>;
+  startLock(): Promise<void>;
+  stopLock(): Promise<void>;
   exitApp(): Promise<void>;
+  setSystemBarsColor(options: { color: string; darkIcons: boolean }): Promise<void>;
 }
 
 const ScreenLock = registerPlugin<ScreenLockPlugin>('ScreenLock');
@@ -37,7 +38,7 @@ export function usePhoneSync(sessionId: string, role: 'desktop' | 'phone') {
   const phoneCheated = ref(false);
   const isSessionFinished = ref(false);
 
-  const rejoinIfNeeded = () => {
+  const rejoinSessionRoom = () => {
     const id = currentSessionId.value.trim();
     if (!id) return;
     if (!socket.connected) {
@@ -45,9 +46,6 @@ export function usePhoneSync(sessionId: string, role: 'desktop' | 'phone') {
       return;
     }
     socket.emit('join-session', { sessionId: id, role });
-    if (role === 'phone' && isPhoneLocked.value && !phoneCheated.value && !isSessionFinished.value) {
-      socket.emit('phone-locked', { sessionId: id });
-    }
   };
 
   const join = (id = currentSessionId.value) => {
@@ -65,20 +63,37 @@ export function usePhoneSync(sessionId: string, role: 'desktop' | 'phone') {
   const unlockNativeScreen = async () => {
     if (!Capacitor.isNativePlatform()) return;
     try {
-      await ScreenLock.stopLockTask();
+      await ScreenLock.stopLock();
     } catch {}
+  };
+
+  const triggerPhoneViolation = () => {
+    if (role !== 'phone') return;
+    if (!isPhoneLocked.value || isSessionFinished.value) return;
+
+    isPhoneLocked.value = false;
+    phoneCheated.value = true;
+    unlockNativeScreen();
+
+    if (currentSessionId.value) {
+      socket.emit('phone-cheated', { sessionId: currentSessionId.value });
+    }
   };
 
   const onConnect = () => {
     if (role === 'phone') {
       isPhoneConnected.value = true;
     }
-    rejoinIfNeeded();
+    rejoinSessionRoom();
   };
 
   const onDisconnect = () => {
     if (role === 'phone') {
       isPhoneConnected.value = false;
+    } else if (role === 'desktop') {
+      // Při ztrátě spojení se serverem okamžitě zastav psaní na PC
+      isPhoneConnected.value = false;
+      isPhoneLocked.value = false;
     }
   };
 
@@ -90,6 +105,10 @@ export function usePhoneSync(sessionId: string, role: 'desktop' | 'phone') {
   const onPhoneLeft = (payload?: { sessionId?: string }) => {
     if (payload?.sessionId && payload.sessionId !== currentSessionId.value) return;
     isPhoneConnected.value = false;
+    isPhoneLocked.value = false;
+    if (role === 'desktop' && !isSessionFinished.value) {
+      phoneCheated.value = true;
+    }
   };
 
   const onPhoneLockedEvent = (payload?: { sessionId?: string }) => {
@@ -134,14 +153,19 @@ export function usePhoneSync(sessionId: string, role: 'desktop' | 'phone') {
   const handleVisibilityChange = () => {
     if (role !== 'phone') return;
     if (document.visibilityState === 'hidden') {
-      if (isPhoneLocked.value && !isSessionFinished.value && currentSessionId.value) {
-        isPhoneLocked.value = false;
-        phoneCheated.value = true;
+      triggerPhoneViolation();
+    } else if (document.visibilityState === 'visible') {
+      rejoinSessionRoom();
+      // Pokud byl mobil zamčený, ale systém vypnul obrazovku / uspal aktivitu, vynutit nové zamknutí
+      if (phoneCheated.value && currentSessionId.value) {
         socket.emit('phone-cheated', { sessionId: currentSessionId.value });
       }
-    } else if (document.visibilityState === 'visible') {
-      rejoinIfNeeded();
     }
+  };
+
+  const handleWindowBlur = () => {
+    if (role !== 'phone') return;
+    triggerPhoneViolation();
   };
 
   let appStateHandle: { remove: () => Promise<void> } | null = null;
@@ -149,17 +173,19 @@ export function usePhoneSync(sessionId: string, role: 'desktop' | 'phone') {
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', handleVisibilityChange);
   }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('blur', handleWindowBlur);
+  }
 
   if (role === 'phone' && Capacitor.isNativePlatform()) {
     CapApp.addListener('appStateChange', ({ isActive }) => {
       if (!isActive) {
-        if (isPhoneLocked.value && !isSessionFinished.value && currentSessionId.value) {
-          isPhoneLocked.value = false;
-          phoneCheated.value = true;
+        triggerPhoneViolation();
+      } else {
+        rejoinSessionRoom();
+        if (phoneCheated.value && currentSessionId.value) {
           socket.emit('phone-cheated', { sessionId: currentSessionId.value });
         }
-      } else {
-        rejoinIfNeeded();
       }
     }).then((handle) => {
       appStateHandle = handle;
@@ -182,7 +208,7 @@ export function usePhoneSync(sessionId: string, role: 'desktop' | 'phone') {
 
     if (Capacitor.isNativePlatform()) {
       try {
-        await ScreenLock.startLockTask();
+        await ScreenLock.startLock();
       } catch {}
     }
   };
@@ -221,6 +247,9 @@ export function usePhoneSync(sessionId: string, role: 'desktop' | 'phone') {
     socket.off('session-completed', onSessionFinishedEvent);
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+    }
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('blur', handleWindowBlur);
     }
     if (appStateHandle) {
       appStateHandle.remove();
