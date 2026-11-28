@@ -1,84 +1,155 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue';
+import { ref, watch, onUnmounted } from 'vue';
 import { usePhoneSync } from '../composables/usePhoneSync';
 
 const props = defineProps<{ sessionId: string }>();
-const inputSession = ref(props.sessionId);
-const activeSession = ref(props.sessionId);
+const inputSession = ref(props.sessionId.trim());
+const activeSession = ref(props.sessionId.trim());
 const confirmed = ref(false);
-const closeBlocked = ref(false);
+const scanning = ref(false);
+const scanError = ref('');
+const videoRef = ref<HTMLVideoElement | null>(null);
 
-const sync = ref<ReturnType<typeof usePhoneSync> | null>(
-  activeSession.value ? usePhoneSync(activeSession.value, 'phone') : null
-);
+let mediaStream: MediaStream | null = null;
+let scanTimer: number | null = null;
 
-const isSessionFinished = computed(() => Boolean(sync.value?.isSessionFinished));
-const isPhoneLocked = computed(() => Boolean(sync.value?.isPhoneLocked));
-const phoneCheated = computed(() => Boolean(sync.value?.phoneCheated));
+const {
+  isPhoneLocked,
+  phoneCheated,
+  isSessionFinished,
+  join,
+  lockMobileScreen,
+  exitMobileApp,
+} = usePhoneSync(activeSession.value, 'phone');
+
+const parseQrPayload = (raw: string): string => {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  try {
+    const parsed = new URL(trimmed);
+    const s = parsed.searchParams.get('session');
+    if (s) return s.trim();
+  } catch {}
+  const match = trimmed.match(/[?&]session=([^&#]+)/);
+  if (match?.[1]) return decodeURIComponent(match[1]).trim();
+  return trimmed;
+};
+
+const applySessionCode = (rawCode: string) => {
+  const clean = parseQrPayload(rawCode);
+  if (!clean) return;
+  inputSession.value = clean;
+  activeSession.value = clean;
+  confirmed.value = false;
+  join(clean);
+};
 
 watch(
   () => props.sessionId,
   (newId) => {
     const clean = newId?.trim() || '';
-    if (clean && !activeSession.value) {
-      inputSession.value = clean;
-      activeSession.value = clean;
-      if (!sync.value) {
-        sync.value = usePhoneSync(clean, 'phone');
-      } else {
-        sync.value.join(clean);
-      }
+    if (clean && clean !== activeSession.value) {
+      applySessionCode(clean);
     }
-  }
+  },
+  { immediate: true }
 );
 
-const connectSession = () => {
-  const id = inputSession.value.trim();
-  if (!id) return;
-  activeSession.value = id;
-  confirmed.value = false;
-  closeBlocked.value = false;
-  if (!sync.value) {
-    sync.value = usePhoneSync(id, 'phone');
-  } else {
-    sync.value.join(id);
+const stopScanner = () => {
+  if (scanTimer) {
+    clearInterval(scanTimer);
+    scanTimer = null;
   }
+  if (mediaStream) {
+    mediaStream.getTracks().forEach((t) => t.stop());
+    mediaStream = null;
+  }
+  scanning.value = false;
+};
+
+const startQrScanner = async () => {
+  scanError.value = '';
+  const BarcodeDetectorCtor = (window as any).BarcodeDetector;
+  if (!BarcodeDetectorCtor || !navigator.mediaDevices?.getUserMedia) {
+    scanError.value = 'Skener není v tomto zařízení podporován – použijte fotoaparát nebo zadejte kód ručně.';
+    return;
+  }
+
+  try {
+    scanning.value = true;
+    mediaStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment' },
+    });
+    if (videoRef.value) {
+      videoRef.value.srcObject = mediaStream;
+      await videoRef.value.play();
+    }
+
+    const detector = new BarcodeDetectorCtor({ formats: ['qr_code'] });
+    scanTimer = window.setInterval(async () => {
+      if (!videoRef.value || videoRef.value.readyState < 2) return;
+      try {
+        const codes = await detector.detect(videoRef.value);
+        if (codes.length > 0 && codes[0].rawValue) {
+          const detected = codes[0].rawValue;
+          stopScanner();
+          applySessionCode(detected);
+        }
+      } catch {}
+    }, 250);
+  } catch {
+    stopScanner();
+    scanError.value = 'Nepodařilo se spustit kameru. Povolte přístup ke kameře nebo zadejte kód ručně.';
+  }
+};
+
+const connectSession = () => {
+  applySessionCode(inputSession.value);
 };
 
 const lock = async () => {
-  if (!sync.value) return;
+  if (!activeSession.value) return;
   confirmed.value = true;
-  closeBlocked.value = false;
-  await sync.value.lockMobileScreen(activeSession.value);
+  await lockMobileScreen(activeSession.value);
 };
 
-const closeTab = () => {
-  window.close();
-  closeBlocked.value = true;
+const exitApp = async () => {
+  stopScanner();
+  await exitMobileApp();
 };
+
+onUnmounted(stopScanner);
 </script>
 
 <template>
   <div class="screen" @contextmenu.prevent @selectstart.prevent>
-    <div v-if="!activeSession" class="join">
-      <p>Zadejte kód relace z PC</p>
-      <input v-model="inputSession" placeholder="např. a1b2c3d4" />
-      <button @click="connectSession">Připojit</button>
+    <div v-if="isSessionFinished" class="center-box">
+      <p class="lock-text">Psaní dokončeno – telefon je odemčen</p>
+      <button class="exit-btn" @click="exitApp">Vypnout aplikaci</button>
+    </div>
+
+    <div v-else-if="!activeSession" class="join">
+      <p>Naskenujte QR kód nebo zadejte kód z PC</p>
+
+      <div v-if="scanning" class="scanner-box">
+        <video ref="videoRef" playsinline muted class="scanner-video"></video>
+        <button class="secondary-btn" @click="stopScanner">Zrušit skenování</button>
+      </div>
+      <template v-else>
+        <button class="primary-btn" @click="startQrScanner">Naskenovat QR kód</button>
+        <p v-if="scanError" class="hint">{{ scanError }}</p>
+        <input v-model="inputSession" placeholder="např. a1b2c3d4" />
+        <button @click="connectSession">Připojit ručně</button>
+      </template>
     </div>
 
     <div v-else-if="!confirmed" class="center-box">
       <p>Relace {{ activeSession }}</p>
-      <button @click="lock">Uzamknout telefon</button>
-    </div>
-
-    <div v-else-if="isSessionFinished" class="center-box">
-      <p>Dokončeno</p>
-      <button @click="closeTab">Zavřít</button>
-      <p v-if="closeBlocked" class="hint">Aplikaci můžete nyní zavřít.</p>
+      <button class="primary-btn" @click="lock">Uzamknout telefon</button>
     </div>
 
     <div v-else class="center-box">
-      <p class="lock-text">{{ isPhoneLocked ? 'Zamčeno – neopouštějte aplikaci' : 'Dokončeno' }}</p>
+      <p class="lock-text">{{ isPhoneLocked ? 'Zamčeno – neopouštějte aplikaci' : 'Odemčeno' }}</p>
       <p v-if="phoneCheated" class="warn">Opuštěno</p>
       <button v-if="phoneCheated" @click="lock">Zamknout znovu</button>
     </div>
@@ -119,22 +190,62 @@ const closeTab = () => {
 }
 
 .join {
+  width: 100%;
+  max-width: 22rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.scanner-box {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.6rem;
+  width: 100%;
+}
+
+.scanner-video {
+  width: 100%;
+  max-width: 260px;
+  border-radius: 10px;
+  border: 2px solid #38bdf8;
+  background: #000;
 }
 
 input {
   padding: 0.6rem;
   font-size: 1rem;
   text-align: center;
+  margin-top: 0.4rem;
 }
 
 button {
-  margin-top: 0.75rem;
-  padding: 0.7rem 1.2rem;
+  margin-top: 0.65rem;
+  padding: 0.75rem 1.3rem;
+  font-size: 1rem;
+  border-radius: 8px;
+  border: none;
   cursor: pointer;
+}
+
+.primary-btn {
+  background: #2563eb;
+  color: #fff;
+  font-weight: 600;
+}
+
+.secondary-btn {
+  background: #334155;
+  color: #fff;
+}
+
+.exit-btn {
+  background: #16a34a;
+  color: #fff;
+  font-weight: 600;
+  margin-top: 1.1rem;
 }
 
 .warn {
@@ -146,6 +257,6 @@ button {
 .hint {
   color: #94a3b8;
   font-size: 0.85rem;
-  margin-top: 0.5rem;
+  margin: 0.25rem 0;
 }
 </style>

@@ -1,10 +1,12 @@
 import { ref, onUnmounted } from 'vue';
 import { io, type Socket } from 'socket.io-client';
 import { registerPlugin, Capacitor } from '@capacitor/core';
+import { App as CapApp } from '@capacitor/app';
 
 interface ScreenLockPlugin {
   startLock(): Promise<void>;
   stopLock(): Promise<void>;
+  exitApp(): Promise<void>;
 }
 
 const ScreenLock = registerPlugin<ScreenLockPlugin>('ScreenLock');
@@ -85,14 +87,33 @@ export function usePhoneSync(initialSessionId: string, role: 'desktop' | 'phone'
 
   const getPairingUrl = () => `focuswriter://pair?session=${currentSessionId.value}`;
 
-  const onVisibilityChange = () => {
-    if (document.hidden && role === 'phone' && isPhoneLocked.value && !isSessionFinished.value) {
+  const markPhoneLeft = () => {
+    if (role === 'phone' && isPhoneLocked.value && !isSessionFinished.value && !phoneCheated.value) {
       phoneCheated.value = true;
       socket.emit('phone-left', { sessionId: currentSessionId.value });
-    } else if (!document.hidden && currentSessionId.value) {
+    }
+  };
+
+  const onVisibilityChange = () => {
+    if (document.hidden) {
+      markPhoneLeft();
+    } else if (currentSessionId.value) {
       join(currentSessionId.value);
     }
   };
+
+  let appStateListener: { remove: () => Promise<void> } | null = null;
+  if (role === 'phone' && Capacitor.isNativePlatform()) {
+    CapApp.addListener('appStateChange', ({ isActive }) => {
+      if (!isActive) {
+        markPhoneLeft();
+      } else if (currentSessionId.value) {
+        join(currentSessionId.value);
+      }
+    }).then((handle) => {
+      appStateListener = handle;
+    });
+  }
 
   const lockMobileScreen = async (sessionOverride?: string) => {
     const targetId = (sessionOverride ?? currentSessionId.value).trim();
@@ -128,8 +149,22 @@ export function usePhoneSync(initialSessionId: string, role: 'desktop' | 'phone'
     }
   };
 
+  const exitMobileApp = async () => {
+    try {
+      await ScreenLock.stopLock();
+    } catch {}
+    try {
+      await ScreenLock.exitApp();
+    } catch {}
+    try {
+      await CapApp.exitApp();
+    } catch {}
+    window.close();
+  };
+
   onUnmounted(() => {
     document.removeEventListener('visibilitychange', onVisibilityChange);
+    appStateListener?.remove();
     socket.disconnect();
   });
 
@@ -142,5 +177,6 @@ export function usePhoneSync(initialSessionId: string, role: 'desktop' | 'phone'
     getPairingUrl,
     lockMobileScreen,
     notifySessionFinished,
+    exitMobileApp,
   };
 }

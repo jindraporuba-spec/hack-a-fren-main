@@ -33,6 +33,26 @@ class ScreenLockPlugin : Plugin() {
             }
         }
     }
+
+    @PluginMethod
+    fun exitApp(call: PluginCall) {
+        activity.runOnUiThread {
+            try {
+                try {
+                    activity.stopLockTask()
+                } catch (_: Exception) {}
+                activity.finishAndRemoveTask()
+                call.resolve()
+            } catch (e: Exception) {
+                try {
+                    activity.finish()
+                    call.resolve()
+                } catch (ex: Exception) {
+                    call.reject(ex.message)
+                }
+            }
+        }
+    }
 }
 
 class MainActivity : BridgeActivity() {

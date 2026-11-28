@@ -13,25 +13,42 @@ const config = ref<SessionConfig | null>(null);
 const template = ref<DocumentTemplate | null>(null);
 const result = ref<{ text: string; success: boolean } | null>(null);
 
-onMounted(() => {
+const extractSessionFromUrl = (rawUrl?: string | null): string => {
+  if (!rawUrl) return '';
+  try {
+    const parsed = new URL(rawUrl);
+    const s = parsed.searchParams.get('session');
+    if (s) return s.trim();
+  } catch {}
+  const match = rawUrl.match(/[?&]session=([^&#]+)/);
+  return match?.[1] ? decodeURIComponent(match[1]).trim() : '';
+};
+
+onMounted(async () => {
   const params = new URLSearchParams(window.location.search);
   if (params.get('mode') === 'phone' || Capacitor.isNativePlatform()) {
     isPhone.value = true;
-    phoneSession.value = params.get('session') || '';
+    phoneSession.value = (params.get('session') || '').trim();
   }
 
   if (Capacitor.isNativePlatform()) {
-  CapApp.addListener('appUrlOpen', (data) => {
     try {
-      const url = new URL(data.url);
-      const session = url.searchParams.get('session');
+      const launch = await CapApp.getLaunchUrl();
+      const launchSession = extractSessionFromUrl(launch?.url);
+      if (launchSession) {
+        isPhone.value = true;
+        phoneSession.value = launchSession;
+      }
+    } catch {}
+
+    CapApp.addListener('appUrlOpen', (data) => {
+      const session = extractSessionFromUrl(data.url);
       if (session) {
         isPhone.value = true;
         phoneSession.value = session;
       }
-    } catch {}
-  });
-}
+    });
+  }
 });
 
 const onStart = (cfg: SessionConfig, tpl: DocumentTemplate) => {
