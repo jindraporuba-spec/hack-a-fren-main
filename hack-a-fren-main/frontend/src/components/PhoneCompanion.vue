@@ -14,6 +14,7 @@ let mediaStream: MediaStream | null = null;
 let scanTimer: number | null = null;
 
 const {
+  isPhoneConnected,
   isPhoneLocked,
   phoneCheated,
   isSessionFinished,
@@ -143,9 +144,14 @@ onUnmounted(stopScanner);
       </template>
     </div>
 
-    <div v-else-if="!confirmed" class="center-box">
+<div v-else-if="!confirmed" class="center-box">
       <p>Relace {{ activeSession }}</p>
-      <button class="primary-btn" @click="lock">Uzamknout telefon</button>
+      <p class="hint">
+        {{ isPhoneConnected ? 'Připojeno k PC' : 'Připojuji k serveru, prosím čekejte...' }}
+      </p>
+      <button class="primary-btn" :disabled="!isPhoneConnected" @click="lock">
+        Uzamknout telefon
+      </button>
     </div>
 
     <div v-else class="center-box">
@@ -258,5 +264,10 @@ button {
   color: #94a3b8;
   font-size: 0.85rem;
   margin: 0.25rem 0;
+}
+.primary-btn:disabled {
+  background: #334155;
+  color: #94a3b8;
+  cursor: not-allowed;
 }
 </style>

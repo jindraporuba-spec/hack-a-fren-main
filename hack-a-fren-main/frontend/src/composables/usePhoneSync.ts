@@ -36,10 +36,12 @@ export function usePhoneSync(initialSessionId: string, role: 'desktop' | 'phone'
     transports: ['websocket', 'polling'],
   });
 
-  const join = (id = currentSessionId.value) => {
+const join = (id = currentSessionId.value) => {
     const cleanId = id.trim();
     if (!cleanId) return;
     currentSessionId.value = cleanId;
+    isSessionFinished.value = false;
+    phoneCheated.value = false;
     socket.emit('join-session', { sessionId: cleanId, role });
   };
 
