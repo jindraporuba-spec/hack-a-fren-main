@@ -12,8 +12,29 @@ type ScreenStep = 'landing' | 'setup' | 'editor' | 'result';
 
 const STORAGE_KEY = 'focuswriter_projects_v1';
 
-const isPhone = ref(false);
-const phoneSession = ref('');
+const extractSessionFromUrl = (rawUrl?: string | null): string => {
+  if (!rawUrl) return '';
+  try {
+    const parsed = new URL(rawUrl);
+    const s = parsed.searchParams.get('session');
+    if (s) return s.trim();
+  } catch {}
+  const match = rawUrl.match(/[?&]session=([^&#]+)/);
+  return match?.[1] ? decodeURIComponent(match[1]).trim() : '';
+};
+
+const initialParams =
+  typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+
+const isPhone = ref(
+  Boolean(
+    Capacitor.isNativePlatform() ||
+      initialParams?.get('mode') === 'phone' ||
+      initialParams?.get('session')
+  )
+);
+const phoneSession = ref((initialParams?.get('session') || '').trim());
+
 const step = ref<ScreenStep>('landing');
 const preselectedDocType = ref<DocumentType | undefined>(undefined);
 const config = ref<SessionConfig | null>(null);
@@ -34,40 +55,23 @@ const persistProjects = () => {
   } catch {}
 };
 
-const extractSessionFromUrl = (rawUrl?: string | null): string => {
-  if (!rawUrl) return '';
-  try {
-    const parsed = new URL(rawUrl);
-    const s = parsed.searchParams.get('session');
-    if (s) return s.trim();
-  } catch {}
-  const match = rawUrl.match(/[?&]session=([^&#]+)/);
-  return match?.[1] ? decodeURIComponent(match[1]).trim() : '';
-};
-
 onMounted(async () => {
   loadProjects();
 
-  const params = new URLSearchParams(window.location.search);
-  if (params.get('mode') === 'phone' || Capacitor.isNativePlatform()) {
-    isPhone.value = true;
-    phoneSession.value = (params.get('session') || '').trim();
-  }
-
   if (Capacitor.isNativePlatform()) {
+    isPhone.value = true;
     try {
       const launch = await CapApp.getLaunchUrl();
       const launchSession = extractSessionFromUrl(launch?.url);
       if (launchSession) {
-        isPhone.value = true;
         phoneSession.value = launchSession;
       }
     } catch {}
 
     CapApp.addListener('appUrlOpen', (data) => {
+      isPhone.value = true;
       const session = extractSessionFromUrl(data.url);
       if (session) {
-        isPhone.value = true;
         phoneSession.value = session;
       }
     });

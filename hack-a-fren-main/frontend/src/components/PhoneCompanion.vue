@@ -137,7 +137,6 @@ onUnmounted(() => {
     @contextmenu.prevent
     @selectstart.prevent
   >
-    <!-- 1. Spárování s PC (QR kamera nebo kód) -->
     <div v-if="!activeSession" class="card">
       <div class="pill">GUILLOTINE COMPANION</div>
 
@@ -177,7 +176,6 @@ onUnmounted(() => {
       <p v-if="scanError" class="error-text">{{ scanError }}</p>
     </div>
 
-    <!-- 2. Hotovo (odemčeno po dopsání na PC) -->
     <div v-else-if="isSessionFinished" class="card">
       <div class="pill">RELACE DOKONČENA</div>
       <div class="icon-badge navy">
@@ -191,7 +189,6 @@ onUnmounted(() => {
       <p v-if="closeBlocked" class="hint">Aplikaci můžete nyní bezpečně zavřít.</p>
     </div>
 
-    <!-- 3. Připraveno k uzamčení -->
     <div v-else-if="!confirmed" class="card">
       <div class="pill">RELACE #{{ activeSession }}</div>
       <div class="icon-badge crimson">
@@ -211,7 +208,6 @@ onUnmounted(() => {
       <button class="btn crimson" :disabled="!isPhoneConnected" @click="lock">Uzamknout telefon</button>
     </div>
 
-    <!-- 4. Porušení zámku / vypnutí displeje -->
     <div v-else-if="phoneCheated" class="card card-alert">
       <div class="pill pill-light">POPLACH • ZÁMEK PŘERUŠEN</div>
       <div class="icon-badge white-alert">
@@ -226,7 +222,6 @@ onUnmounted(() => {
       <button class="btn white-navy" @click="lock">Zamknout znovu</button>
     </div>
 
-    <!-- 5. Aktivní zámek -->
     <div v-else class="card card-locked">
       <div class="pill pill-seal">RELACE #{{ activeSession }} • AKTIVNÍ</div>
       <div class="pulse-wrap">
