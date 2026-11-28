@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { ref, watch, onUnmounted } from 'vue';
+import { ref, watch, watchEffect, onUnmounted } from 'vue';
 import { usePhoneSync } from '../composables/usePhoneSync';
 
 const props = defineProps<{ sessionId: string }>();
-const inputSession = ref((props.sessionId || '').trim());
-const activeSession = ref((props.sessionId || '').trim());
+const inputSession = ref(props.sessionId);
+const activeSession = ref(props.sessionId);
 const confirmed = ref(false);
 const closeBlocked = ref(false);
 const scanning = ref(false);
@@ -15,14 +15,41 @@ let mediaStream: MediaStream | null = null;
 let scanTimer: number | null = null;
 
 const {
-  isPhoneConnected,
   isPhoneLocked,
   phoneCheated,
   isSessionFinished,
   join,
   lockMobileScreen,
   exitMobileApp,
+  updateSystemBars,
 } = usePhoneSync(activeSession.value, 'phone');
+
+watch(
+  () => props.sessionId,
+  (newId) => {
+    if (newId && !activeSession.value) {
+      inputSession.value = newId;
+      activeSession.value = newId;
+      join(newId);
+    }
+  }
+);
+
+watchEffect(() => {
+  const isLocked = confirmed.value && isPhoneLocked.value && !phoneCheated.value && !isSessionFinished.value;
+  const isCheated = confirmed.value && phoneCheated.value && !isSessionFinished.value;
+
+  if (isCheated) {
+    updateSystemBars('#FD6E88', true);
+    document.body.style.backgroundColor = '#FD6E88';
+  } else if (isLocked) {
+    updateSystemBars('#072D59', false);
+    document.body.style.backgroundColor = '#072D59';
+  } else {
+    updateSystemBars('#DBF2FC', true);
+    document.body.style.backgroundColor = '#DBF2FC';
+  }
+});
 
 const stopScanner = () => {
   scanning.value = false;
@@ -40,23 +67,11 @@ const connectSession = (customId?: string) => {
   const id = (customId ?? inputSession.value).trim();
   if (!id) return;
   stopScanner();
-  inputSession.value = id;
   activeSession.value = id;
   confirmed.value = false;
   closeBlocked.value = false;
   join(id);
 };
-
-watch(
-  () => props.sessionId,
-  (newId) => {
-    const clean = (newId || '').trim();
-    if (clean && clean !== activeSession.value) {
-      connectSession(clean);
-    }
-  },
-  { immediate: true }
-);
 
 const startScanner = async () => {
   scanError.value = '';
@@ -82,6 +97,7 @@ const startScanner = async () => {
             const match = raw.match(/session=([a-zA-Z0-9_-]+)/);
             const extracted = match ? match[1] : raw.trim();
             if (extracted) {
+              inputSession.value = extracted;
               connectSession(extracted);
             }
           }
@@ -104,11 +120,7 @@ const lock = async () => {
 };
 
 const closeApp = async () => {
-  try {
-    await exitMobileApp();
-    return;
-  } catch {}
-  window.close();
+  await exitMobileApp();
   closeBlocked.value = true;
 };
 
@@ -128,6 +140,7 @@ onUnmounted(() => {
     @contextmenu.prevent
     @selectstart.prevent
   >
+    <!-- 1. Spárování s PC -->
     <div v-if="!activeSession" class="card">
       <div class="pill">GUILLOTINE COMPANION</div>
 
@@ -167,6 +180,7 @@ onUnmounted(() => {
       <p v-if="scanError" class="error-text">{{ scanError }}</p>
     </div>
 
+    <!-- 2. Připraveno k uzamčení -->
     <div v-else-if="!confirmed" class="card">
       <div class="pill">RELACE #{{ activeSession }}</div>
       <div class="icon-badge crimson">
@@ -176,16 +190,11 @@ onUnmounted(() => {
         </svg>
       </div>
       <h1>Připraveno k uzamčení</h1>
-      <p class="sub">
-        {{
-          isPhoneConnected
-            ? 'Spojení s PC je aktivní. Telefon se připne na obrazovku a odemkne se až po dokončení textu.'
-            : 'Připojuji k serveru, prosím čekejte...'
-        }}
-      </p>
-      <button class="btn crimson" :disabled="!isPhoneConnected" @click="lock">Uzamknout telefon</button>
+      <p class="sub">Telefon se připne na obrazovku a odemkne se až po dokončení textu na PC.</p>
+      <button class="btn crimson" @click="lock">Uzamknout telefon</button>
     </div>
 
+    <!-- 3. Hotovo -->
     <div v-else-if="isSessionFinished" class="card">
       <div class="pill">RELACE DOKONČENA</div>
       <div class="icon-badge navy">
@@ -199,6 +208,7 @@ onUnmounted(() => {
       <p v-if="closeBlocked" class="hint">Aplikaci můžete nyní bezpečně zavřít.</p>
     </div>
 
+    <!-- 4. Porušení zámku -->
     <div v-else-if="phoneCheated" class="card card-alert">
       <div class="pill pill-light">POPLACH • ZÁMEK PORUŠEN</div>
       <div class="icon-badge white-alert">
@@ -213,6 +223,7 @@ onUnmounted(() => {
       <button class="btn white-navy" @click="lock">Zamknout znovu</button>
     </div>
 
+    <!-- 5. Aktivní zámek -->
     <div v-else class="card card-locked">
       <div class="pill pill-seal">RELACE #{{ activeSession }} • AKTIVNÍ</div>
       <div class="pulse-wrap">
@@ -238,135 +249,165 @@ onUnmounted(() => {
   --seal: #DBF2FC;
   --navy: #072D59;
   --crimson: #FD6E88;
-  min-height: 100vh;
-  width: 100%;
-  background: var(--seal);
+
+  min-height: 100dvh;
+  box-sizing: border-box;
+  padding: calc(1.5rem + env(safe-area-inset-top)) 1.5rem calc(1.5rem + env(safe-area-inset-bottom));
+  background-color: var(--seal);
+  background-image:
+    radial-gradient(circle at 15% 15%, rgba(253, 110, 136, 0.14) 0%, transparent 45%),
+    radial-gradient(circle at 85% 85%, rgba(7, 45, 89, 0.08) 0%, transparent 50%);
   color: var(--navy);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1.5rem;
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
   user-select: none;
-  box-sizing: border-box;
-  transition: background 0.25s ease;
+  touch-action: none;
+  transition: background-color 0.35s ease, color 0.35s ease;
 }
 
 .screen.state-locked {
-  background: var(--navy);
+  background-color: var(--navy);
+  background-image: radial-gradient(circle at 50% 35%, rgba(219, 242, 252, 0.12) 0%, transparent 60%);
+  color: var(--seal);
 }
 
 .screen.state-cheated {
-  background: var(--crimson);
+  background-color: var(--crimson);
+  background-image: radial-gradient(circle at 50% 25%, rgba(255, 255, 255, 0.25) 0%, transparent 60%);
+  color: var(--navy);
+}
+
+.screen.state-done {
+  background-color: var(--seal);
+  color: var(--navy);
 }
 
 .card {
   width: 100%;
-  max-width: 24rem;
-  background: #ffffff;
-  border-radius: 20px;
-  padding: 1.75rem 1.5rem;
-  box-shadow: 0 18px 40px rgba(7, 45, 89, 0.14);
+  max-width: 360px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 2px solid var(--navy);
+  box-shadow: 0 10px 0 var(--navy);
+  border-radius: 24px;
+  padding: 2rem 1.5rem;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 0.75rem;
+  gap: 0.95rem;
+  backdrop-filter: blur(8px);
 }
 
 .card-locked {
-  background: #0b3970;
-  color: #ffffff;
-  border: 1px solid rgba(219, 242, 252, 0.25);
+  background: rgba(7, 45, 89, 0.65);
+  border: 2px solid rgba(219, 242, 252, 0.3);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
 }
 
 .card-alert {
-  background: #ffffff;
-  color: var(--navy);
-  border: 2px solid var(--crimson);
+  background: rgba(255, 255, 255, 0.94);
+  border: 2px solid var(--navy);
+  box-shadow: 0 10px 0 var(--navy);
 }
 
 .pill {
   font-size: 0.72rem;
   font-weight: 800;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  padding: 0.25rem 0.65rem;
+  padding: 0.35rem 0.85rem;
   border-radius: 999px;
   background: var(--seal);
   color: var(--navy);
+  border: 1.5px solid var(--navy);
 }
 
-.pill-seal {
-  background: rgba(219, 242, 252, 0.18);
+.pill.pill-seal {
+  background: rgba(219, 242, 252, 0.14);
   color: var(--seal);
+  border-color: rgba(219, 242, 252, 0.45);
 }
 
-.pill-light {
-  background: #ffe4ea;
-  color: #be123c;
-}
-
-.icon-badge {
-  width: 52px;
-  height: 52px;
-  border-radius: 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.icon-badge svg {
-  width: 26px;
-  height: 26px;
-}
-
-.icon-badge.navy {
-  background: var(--seal);
+.pill.pill-light {
+  background: var(--crimson);
   color: var(--navy);
-}
-
-.icon-badge.crimson {
-  background: #ffe4ea;
-  color: #e11d48;
-}
-
-.icon-badge.seal-locked {
-  background: rgba(219, 242, 252, 0.16);
-  color: var(--seal);
-}
-
-.icon-badge.white-alert {
-  background: #ffe4ea;
-  color: #e11d48;
+  border-color: var(--navy);
 }
 
 h1 {
-  margin: 0;
-  font-size: 1.35rem;
-  font-weight: 800;
+  margin: 0.1rem 0 0;
+  font-size: 1.6rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
 }
 
 .sub {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 0.92rem;
   line-height: 1.45;
   opacity: 0.85;
 }
 
-.btn {
+.divider {
   width: 100%;
-  padding: 0.8rem 1.1rem;
-  border: none;
-  border-radius: 12px;
-  font-size: 0.95rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.78rem;
   font-weight: 700;
-  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.65;
+  margin: 0.25rem 0;
 }
 
-.btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.divider::before,
+.divider::after {
+  content: '';
+  flex: 1;
+  height: 1.5px;
+  background: var(--navy);
+  opacity: 0.3;
+}
+
+.code-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.85rem 1rem;
+  border-radius: 14px;
+  border: 2px solid var(--navy);
+  background: #ffffff;
+  color: var(--navy);
+  font-size: 1.15rem;
+  font-weight: 800;
+  font-family: monospace;
+  text-align: center;
+  letter-spacing: 0.15em;
+  outline: none;
+}
+
+.code-input:focus {
+  box-shadow: 0 0 0 3px rgba(253, 110, 136, 0.45);
+}
+
+.btn {
+  width: 100%;
+  padding: 0.9rem 1.4rem;
+  border-radius: 14px;
+  border: 2px solid var(--navy);
+  font-size: 1rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 0 var(--navy);
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--navy);
 }
 
 .btn.crimson {
@@ -376,7 +417,7 @@ h1 {
 
 .btn.navy {
   background: var(--navy);
-  color: #ffffff;
+  color: var(--seal);
 }
 
 .btn.white-navy {
@@ -384,86 +425,128 @@ h1 {
   color: #ffffff;
 }
 
-.divider {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.78rem;
-  color: #64748b;
-}
-
-.divider::before,
-.divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: #e2e8f0;
-}
-
-.code-input {
-  width: 100%;
-  padding: 0.7rem 0.85rem;
-  border: 1.5px solid #cbd5e1;
-  border-radius: 10px;
-  font-size: 1rem;
-  text-align: center;
-  box-sizing: border-box;
-}
-
 .camera-box {
   position: relative;
   width: 100%;
-  border-radius: 14px;
+  aspect-ratio: 1 / 1;
+  border-radius: 18px;
   overflow: hidden;
-  background: #000;
+  border: 2px solid var(--navy);
+  background: var(--navy);
 }
 
 .camera-box video {
   width: 100%;
-  max-height: 240px;
+  height: 100%;
   object-fit: cover;
-  display: block;
 }
 
 .scan-frame {
   position: absolute;
-  inset: 20%;
+  inset: 18%;
+  border: 3px solid var(--crimson);
+  border-radius: 16px;
+  box-shadow: 0 0 0 999px rgba(7, 45, 89, 0.45);
+}
+
+.error-text {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #b91c1c;
+}
+
+.icon-badge {
+  width: 70px;
+  height: 70px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0.25rem 0;
+  border: 2px solid var(--navy);
+}
+
+.icon-badge svg {
+  width: 32px;
+  height: 32px;
+}
+
+.icon-badge.crimson {
+  background: var(--crimson);
+  color: var(--navy);
+}
+
+.icon-badge.navy {
+  background: var(--navy);
+  color: var(--seal);
+}
+
+.icon-badge.seal-locked {
+  background: var(--seal);
+  color: var(--navy);
+  border-color: var(--seal);
+  border-radius: 50%;
+}
+
+.icon-badge.white-alert {
+  background: var(--crimson);
+  color: var(--navy);
+}
+
+.pulse-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0.4rem 0;
+}
+
+.pulse-wrap::before {
+  content: '';
+  position: absolute;
+  width: 90px;
+  height: 90px;
+  border-radius: 50%;
   border: 2px solid var(--crimson);
-  border-radius: 12px;
-  pointer-events: none;
+  animation: pulse 2.4s infinite ease-out;
+}
+
+@keyframes pulse {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(1.4);
+    opacity: 0;
+  }
 }
 
 .focus-bar {
+  margin-top: 0.4rem;
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.85rem;
+  padding: 0.4rem 0.9rem;
+  border-radius: 999px;
+  background: rgba(219, 242, 252, 0.12);
+  font-size: 0.82rem;
+  font-weight: 700;
   color: var(--seal);
-  margin-top: 0.25rem;
 }
 
 .focus-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #4ade80;
+  background: var(--crimson);
 }
 
-.error-text,
 .hint {
   margin: 0;
-  font-size: 0.82rem;
-  color: #e11d48;
-}
-
-.card-locked .hint {
-  color: var(--seal);
-}
-
-.pulse-wrap {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--navy);
 }
 </style>

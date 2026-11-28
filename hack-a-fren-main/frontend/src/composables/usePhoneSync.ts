@@ -8,7 +8,6 @@ interface ScreenLockPlugin {
   stopLock(): Promise<void>;
   exitApp(): Promise<void>;
   setSystemBarsColor(options: { color: string; darkIcons: boolean }): Promise<void>;
-
 }
 
 const ScreenLock = registerPlugin<ScreenLockPlugin>('ScreenLock');
@@ -38,7 +37,7 @@ export function usePhoneSync(initialSessionId: string, role: 'desktop' | 'phone'
     transports: ['websocket', 'polling'],
   });
 
-const join = (id = currentSessionId.value) => {
+  const join = (id = currentSessionId.value) => {
     const cleanId = id.trim();
     if (!cleanId) return;
     currentSessionId.value = cleanId;
@@ -166,6 +165,12 @@ const join = (id = currentSessionId.value) => {
     window.close();
   };
 
+  const updateSystemBars = async (color: string, darkIcons: boolean) => {
+    try {
+      await ScreenLock.setSystemBarsColor({ color, darkIcons });
+    } catch {}
+  };
+
   onUnmounted(() => {
     document.removeEventListener('visibilitychange', onVisibilityChange);
     appStateListener?.remove();
@@ -182,5 +187,6 @@ const join = (id = currentSessionId.value) => {
     lockMobileScreen,
     notifySessionFinished,
     exitMobileApp,
+    updateSystemBars,
   };
 }
