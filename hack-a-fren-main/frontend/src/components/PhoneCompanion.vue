@@ -21,7 +21,6 @@ const {
   isSessionFinished,
   join,
   lockMobileScreen,
-  unlockNativeScreen,
   exitMobileApp,
 } = usePhoneSync(activeSession.value, 'phone');
 
@@ -59,10 +58,9 @@ watch(
   { immediate: true }
 );
 
-watch(isSessionFinished, async (finished) => {
+watch(isSessionFinished, (finished) => {
   if (finished) {
     confirmed.value = true;
-    await unlockNativeScreen();
   }
 });
 
@@ -107,17 +105,13 @@ const startScanner = async () => {
 const lock = async () => {
   const id = activeSession.value.trim();
   if (!id) return;
-  join(id);
   confirmed.value = true;
   closeBlocked.value = false;
   await lockMobileScreen(id);
 };
 
 const closeApp = async () => {
-  await unlockNativeScreen();
-  const exited = await exitMobileApp();
-  if (exited) return;
-  window.close();
+  await exitMobileApp();
   closeBlocked.value = true;
 };
 
