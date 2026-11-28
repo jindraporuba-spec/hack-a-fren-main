@@ -16,7 +16,13 @@ interface SessionState {
   phoneCheated: boolean;
 }
 
+interface SocketMeta {
+  sessionId?: string;
+  role?: 'desktop' | 'phone';
+}
+
 const sessions = new Map<string, SessionState>();
+const socketMeta = new Map<string, SocketMeta>();
 
 const getOrCreateSession = (rawId: string): { id: string; state: SessionState } | null => {
   const id = String(rawId || '').trim().toLowerCase();
@@ -28,19 +34,21 @@ const getOrCreateSession = (rawId: string): { id: string; state: SessionState } 
 };
 
 io.on('connection', (socket) => {
+  socketMeta.set(socket.id, {});
+
   socket.on('join-session', ({ sessionId, role }: { sessionId: string; role: 'desktop' | 'phone' }) => {
     const entry = getOrCreateSession(sessionId);
     if (!entry) return;
     const { id, state } = entry;
 
     socket.join(id);
+    socketMeta.set(socket.id, { sessionId: id, role });
 
     if (role === 'phone') {
       state.phoneConnected = true;
       io.to(id).emit('phone-connected', { connected: true });
     }
 
-    // Pošle aktuální stav celé místnosti (desktop okamžitě uvidí, pokud už je mobil zamčený)
     io.to(id).emit('session-state', state);
   });
 
@@ -50,6 +58,7 @@ io.on('connection', (socket) => {
     const { id, state } = entry;
 
     socket.join(id);
+    socketMeta.set(socket.id, { sessionId: id, role: 'phone' });
     state.phoneConnected = true;
     state.phoneLocked = true;
     state.phoneCheated = false;
@@ -64,7 +73,10 @@ io.on('connection', (socket) => {
     if (!entry) return;
     const { id, state } = entry;
 
+    socket.join(id);
+    socketMeta.set(socket.id, { sessionId: id, role: 'phone' });
     state.phoneCheated = true;
+
     io.to(id).emit('phone-cheat-alert');
     io.to(id).emit('session-state', state);
   });
@@ -74,9 +86,31 @@ io.on('connection', (socket) => {
     if (!entry) return;
     const { id, state } = entry;
 
+    socket.join(id);
     state.phoneLocked = false;
     state.phoneCheated = false;
+
     io.to(id).emit('unlock-phone');
+    io.to(id).emit('session-state', state);
+  });
+
+  socket.on('disconnect', () => {
+    const meta = socketMeta.get(socket.id);
+    socketMeta.delete(socket.id);
+
+    if (!meta?.sessionId || meta.role !== 'phone') return;
+
+    const entry = getOrCreateSession(meta.sessionId);
+    if (!entry) return;
+    const { id, state } = entry;
+
+    state.phoneConnected = false;
+    if (state.phoneLocked) {
+      state.phoneCheated = true;
+      io.to(id).emit('phone-cheat-alert');
+    }
+
+    io.to(id).emit('phone-connected', { connected: false });
     io.to(id).emit('session-state', state);
   });
 });
