@@ -8,7 +8,12 @@ app.use(cors());
 app.get('/', (_req, res) => res.send('OK'));
 
 const server = http.createServer(app);
-const io = new Server(server, { cors: { origin: '*', methods: ['GET', 'POST'] } });
+const io = new Server(server, {
+  cors: { origin: '*', methods: ['GET', 'POST'] },
+  // Výpadek telefonu (vypnutí, ztráta sítě) se pozná nejpozději asi za 7 s.
+  pingInterval: 2000,
+  pingTimeout: 5000,
+});
 
 interface SessionState {
   phoneConnected: boolean;
@@ -104,6 +109,12 @@ io.on('connection', (socket) => {
     socketMeta.delete(socket.id);
 
     if (!meta?.sessionId || meta.role !== 'phone') return;
+
+    // Telefon se mezitím mohl připojit znovu přes nový socket.
+    const hasOtherPhone = [...socketMeta.values()].some(
+      (m) => m.sessionId === meta.sessionId && m.role === 'phone'
+    );
+    if (hasOtherPhone) return;
 
     const entry = getOrCreateSession(meta.sessionId);
     if (!entry) return;
