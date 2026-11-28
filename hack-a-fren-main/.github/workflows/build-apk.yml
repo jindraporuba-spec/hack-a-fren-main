@@ -24,8 +24,8 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Install dependencies & Build web
-        working-directory: ./frontend
+      - name: Build web & sync Capacitor
+        working-directory: ./hack-a-fren-main/frontend
         env:
           VITE_BACKEND_URL: ${{ secrets.VITE_BACKEND_URL }}
         run: |
@@ -33,16 +33,14 @@ jobs:
           npm run build
           npx cap sync android
 
-      - name: Grant execute permission for gradlew
-        working-directory: ./frontend
-        run: chmod +x android/gradlew
-
       - name: Build Debug APK
-        working-directory: ./frontend/android
-        run: ./gradlew assembleDebug
+        working-directory: ./hack-a-fren-main/frontend/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: FocusWriter-Android-APK
-          path: frontend/android/app/build/outputs/apk/debug/app-debug.apk
+          path: hack-a-fren-main/frontend/android/app/build/outputs/apk/debug/app-debug.apk
