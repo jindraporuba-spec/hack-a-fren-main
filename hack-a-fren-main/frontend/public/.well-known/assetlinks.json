@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "cz.focuswriter.app",
+      "sha256_cert_fingerprints": ["16:5D:1D:C0:28:2D:0C:7B:29:7E:E8:A7:83:9D:C9:B3:01:48:8E:7A:26:C1:E7:B0:21:D5:68:32:A7:C1:2B:3E"]
+    }
+  }
+]
