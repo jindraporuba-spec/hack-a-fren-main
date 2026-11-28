@@ -107,37 +107,48 @@ const quickPresets: {
 
       <main class="content">
         <div class="content-inner">
-          <div class="hero-grid">
-            <section class="info-card">
-              <span class="eyebrow">Jak to funguje</span>
-              <h1>Pište v kuse. Bez pauz a bez mobilu v ruce.</h1>
-              <p class="lead">
-                FocusWriter vás udrží v tvůrčím tempu. Jakmile přestanete psát déle než zvolený limit nečinnosti, text se začne postupně odmazávat.
-              </p>
-
-              <div class="steps-mini">
-                <div class="step-box">
-                  <span class="step-code">01 / Cíl</span>
-                  <strong>Zvolíš formát a slova</strong>
+          <!-- Hlavní velká sekce na celou výšku první obrazovky -->
+          <section class="hero-stage">
+            <div class="hero-grid">
+              <article class="info-card">
+                <div class="info-top">
+                  <span class="eyebrow">Jak to funguje</span>
+                  <h1>Pište v kuse. Bez pauz a bez mobilu v ruce.</h1>
+                  <p class="lead">
+                    FocusWriter vás udrží v tvůrčím tempu. Jakmile přestanete psát déle než zvolený limit nečinnosti, text se začne postupně odmazávat.
+                  </p>
                 </div>
-                <div class="step-box pink">
-                  <span class="step-code">02 / Zámek</span>
-                  <strong>QR kódem zamkneš mobil</strong>
-                </div>
-                <div class="step-box">
-                  <span class="step-code">03 / Export</span>
-                  <strong>Po dopsání stáhneš .doc</strong>
-                </div>
-              </div>
-            </section>
 
-            <button class="start-card" @click="emit('start')">
-              <span class="start-badge">Nová psací relace</span>
-              <span class="start-title">Start</span>
-              <span class="start-desc">Nastavit parametry psaní a spárovat telefon →</span>
-            </button>
-          </div>
+                <div class="steps-mini">
+                  <div class="step-box">
+                    <span class="step-code">01 / Cíl</span>
+                    <strong>Zvolíš formát a slova</strong>
+                  </div>
+                  <div class="step-box pink">
+                    <span class="step-code">02 / Zámek</span>
+                    <strong>QR kódem zamkneš mobil</strong>
+                  </div>
+                  <div class="step-box">
+                    <span class="step-code">03 / Export</span>
+                    <strong>Po dopsání stáhneš .doc</strong>
+                  </div>
+                </div>
+              </article>
 
+              <button class="start-card" @click="emit('start')">
+                <span class="start-badge">Nová psací relace</span>
+                <span class="start-title">Start</span>
+                <span class="start-desc">Nastavit parametry psaní a spárovat telefon →</span>
+              </button>
+            </div>
+
+            <div class="scroll-hint">
+              <span>Posuňte níže pro rychlý výběr formátu</span>
+              <span class="arrow">↓</span>
+            </div>
+          </section>
+
+          <!-- Sekce po odscrollování níž -->
           <section class="preset-section">
             <div class="section-head">
               <h2>Rychlý start podle formátu</h2>
@@ -213,6 +224,7 @@ const quickPresets: {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-shrink: 0;
 }
 
 .brand {
@@ -250,6 +262,7 @@ const quickPresets: {
   flex: 1;
   display: grid;
   grid-template-columns: 325px 1fr;
+  align-items: stretch;
 }
 
 .sidebar {
@@ -410,37 +423,45 @@ const quickPresets: {
 .content {
   flex: 1;
   display: flex;
-  align-items: center;
   justify-content: center;
-  padding: 2rem 2.25rem;
+  padding: 1.75rem 2.25rem 3rem;
   background: var(--seal-blue);
 }
 
 .content-inner {
   width: 100%;
-  max-width: 960px;
+  max-width: 1020px;
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 3rem;
+}
+
+.hero-stage {
+  min-height: calc(100vh - var(--header-height) - var(--footer-height) - 3.5rem);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.25rem;
 }
 
 .hero-grid {
+  flex: 1;
   display: grid;
-  grid-template-columns: 1.5fr 1fr;
-  gap: 1.5rem;
+  grid-template-columns: 1.45fr 1fr;
+  gap: 1.75rem;
   align-items: stretch;
 }
 
 .info-card {
   background: var(--bg-surface);
-  border: 1px solid var(--border-color);
+  border: 1.5px solid var(--border-color);
   border-radius: var(--radius-lg);
-  padding: 1.85rem;
+  padding: 2.5rem;
   box-shadow: var(--shadow-md);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 1.1rem;
+  gap: 2rem;
 }
 
 .eyebrow {
@@ -448,45 +469,46 @@ const quickPresets: {
   align-self: flex-start;
   background: var(--seal-blue);
   color: var(--navy-blue);
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  padding: 0.25rem 0.7rem;
+  padding: 0.3rem 0.8rem;
   border-radius: 999px;
 }
 
 .info-card h1 {
-  font-size: 1.65rem;
+  font-size: 2.15rem;
   font-weight: 800;
-  line-height: 1.22;
-  letter-spacing: -0.02em;
+  line-height: 1.18;
+  letter-spacing: -0.025em;
   color: var(--navy-blue);
-  margin-top: 0.65rem;
+  margin-top: 0.9rem;
 }
 
 .lead {
-  font-size: 0.94rem;
+  font-size: 1.05rem;
   color: var(--text-muted);
-  line-height: 1.6;
-  margin-top: 0.55rem;
+  line-height: 1.65;
+  margin-top: 0.85rem;
+  max-width: 56ch;
 }
 
 .steps-mini {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 0.65rem;
-  padding-top: 0.85rem;
+  gap: 0.85rem;
+  padding-top: 1.25rem;
   border-top: 1px solid var(--border-color);
 }
 
 .step-box {
   background: var(--seal-blue);
   border-radius: var(--radius-md);
-  padding: 0.65rem 0.75rem;
+  padding: 1rem;
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 0.3rem;
 }
 
 .step-box.pink {
@@ -495,7 +517,7 @@ const quickPresets: {
 
 .step-code {
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
   color: var(--navy-blue);
 }
@@ -505,7 +527,7 @@ const quickPresets: {
 }
 
 .step-box strong {
-  font-size: 0.8rem;
+  font-size: 0.9rem;
   color: var(--navy-blue);
 }
 
@@ -514,7 +536,7 @@ const quickPresets: {
   color: #ffffff;
   border: 2px solid var(--crimson-pink);
   border-radius: var(--radius-lg);
-  padding: 2rem;
+  padding: 2.5rem 2rem;
   box-shadow: var(--shadow-lg);
   cursor: pointer;
   display: flex;
@@ -522,7 +544,7 @@ const quickPresets: {
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: 0.7rem;
+  gap: 1rem;
   transition: transform 0.18s ease, background 0.18s ease;
 }
 
@@ -534,30 +556,49 @@ const quickPresets: {
 .start-badge {
   background: var(--crimson-pink);
   color: var(--navy-blue);
-  padding: 0.25rem 0.8rem;
+  padding: 0.3rem 0.9rem;
   border-radius: 999px;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 800;
   text-transform: uppercase;
 }
 
 .start-title {
-  font-size: 2.35rem;
+  font-size: 3rem;
   font-weight: 800;
   letter-spacing: -0.03em;
+  line-height: 1.05;
   color: #ffffff;
 }
 
 .start-desc {
-  font-size: 0.92rem;
+  font-size: 1rem;
   color: var(--seal-blue);
-  max-width: 220px;
+  max-width: 245px;
+  line-height: 1.5;
+  group-hover: color #ffffff;
+}
+
+.scroll-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--navy-blue);
+  opacity: 0.75;
+}
+
+.arrow {
+  font-size: 1rem;
 }
 
 .preset-section {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.85rem;
+  padding-top: 0.5rem;
 }
 
 .section-head {
@@ -567,7 +608,7 @@ const quickPresets: {
 }
 
 .section-head h2 {
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -575,28 +616,28 @@ const quickPresets: {
 }
 
 .section-head span {
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   color: var(--text-muted);
 }
 
 .preset-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 0.9rem;
+  gap: 1rem;
 }
 
 .preset-card {
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
-  padding: 1rem;
+  padding: 1.15rem;
   text-align: left;
   cursor: pointer;
   box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 0.85rem;
   transition: transform 0.15s ease, border-color 0.15s ease;
 }
 
@@ -613,7 +654,7 @@ const quickPresets: {
 }
 
 .preset-top strong {
-  font-size: 0.95rem;
+  font-size: 0.98rem;
   font-weight: 800;
   color: var(--navy-blue);
 }
@@ -629,7 +670,7 @@ const quickPresets: {
 }
 
 .preset-card p {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   color: var(--text-muted);
   line-height: 1.45;
 }
@@ -638,8 +679,8 @@ const quickPresets: {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 0.75rem;
-  padding-top: 0.55rem;
+  font-size: 0.76rem;
+  padding-top: 0.6rem;
   border-top: 1px solid #eef6fb;
   color: var(--text-muted);
   font-weight: 600;
@@ -653,14 +694,14 @@ const quickPresets: {
 .highlights-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 0.9rem;
+  gap: 1rem;
 }
 
 .highlight-box {
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
-  padding: 0.95rem 1.05rem;
+  padding: 1rem 1.1rem;
   box-shadow: var(--shadow-sm);
   display: flex;
   align-items: flex-start;
@@ -695,13 +736,13 @@ const quickPresets: {
 }
 
 .highlight-box strong {
-  font-size: 0.88rem;
+  font-size: 0.9rem;
   font-weight: 800;
   color: var(--navy-blue);
 }
 
 .highlight-box p {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   color: var(--text-muted);
   line-height: 1.45;
   margin-top: 0.15rem;
@@ -716,22 +757,36 @@ const quickPresets: {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-shrink: 0;
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 1080px) {
   .preset-grid {
     grid-template-columns: repeat(2, 1fr);
   }
 }
 
-@media (max-width: 880px) {
+@media (max-width: 900px) {
   .workspace {
     grid-template-columns: 1fr;
+  }
+  .hero-stage {
+    min-height: auto;
   }
   .hero-grid,
   .highlights-grid,
   .steps-mini {
     grid-template-columns: 1fr;
+  }
+  .info-card,
+  .start-card {
+    padding: 1.65rem;
+  }
+  .info-card h1 {
+    font-size: 1.65rem;
+  }
+  .start-title {
+    font-size: 2.35rem;
   }
   .content {
     padding: 1.4rem;
